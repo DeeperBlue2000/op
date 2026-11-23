@@ -943,6 +943,9 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="kpi" id="bpKpi"></div>
     <div id="bpStatus"></div>
     <div id="mrpaBox" style="margin-top:12px"></div>
+    <div class="lab-imp" style="margin:12px 0 0"><button class="btn-ghost" id="btnPaImp">⬆ Importar medidor</button><span class="help" data-note-id="helpPaImp" data-help-title="Importar medidor">?</span></div>
+    <input type="file" id="filePa" accept=".json,.txt,application/json,text/plain" style="display:none">
+    <div id="paImpBox" style="margin-top:10px"></div>
     <div class="grid3" style="margin-top:10px">
       <div class="field"><label>Sistólica</label><input id="bpSys" type="text" inputmode="numeric" class="num" placeholder="120"></div>
       <div class="field"><label>Diastólica</label><input id="bpDia" type="text" inputmode="numeric" class="num" placeholder="80"></div>
@@ -950,13 +953,14 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     </div>
     <div class="field"><label>Data e hora</label><input id="bpDate" type="datetime-local"></div>
     <div class="grid2">
-      <div class="field"><label>Local</label><select id="bpCtx"><option value="casa">Casa</option><option value="cons">Consultório</option></select></div>
-      <div class="field"><label>Nota (opcional)</label><input id="bpNote" type="text" placeholder="ex.: manhã, em jejum"></div>
+      <div class="field"><label>Local</label><select id="bpCtx"><option value="casa">Casa</option><option value="spot">Casa · pontual</option><option value="cons">Consultório</option></select></div>
+      <div class="field"><label>Nota (opcional)</label><input id="bpNote" type="text" placeholder="ex.: manhã, em jejum · motivo da pontual"></div>
     </div>
     <button class="btn btn-ghost" id="bpSave">Salvar pressão</button>
     <div class="chart-wrap" style="margin-top:16px"><canvas id="chBP"></canvas></div>
     <div id="bpList" style="margin-top:12px"></div>
-    <template class="help-src" id="helpBP">Cada leitura tem um <b>local</b>. <b>Casa</b> é comparada com a sua meta (Configurações; padrão abaixo de 130/80): 130/80 ou mais já conta como acima, porque a MRPA considera alterado a partir de 130/80. Ajuste ao que o cardiologista definir. <b>Consultório</b> segue a Diretriz Brasileira de Hipertensão 2025: normal &lt;120/80 · pré-hipertensão 120–139/80–89 · HA estágio 1 140–159/90–99 · estágio 2 160–179/100–109 · estágio 3 ≥180/110 (vale a pior entre sistólica e diastólica; confirme as categorias com o cardiologista). O status usa a média de 7 dias quando há 2 ou mais leituras em casa — uma leitura isolada não define a pressão. Meça sentado, em repouso, sempre nos mesmos horários; cafeína e o protocolo hormonal elevam a PA. Registros anteriores à v5.30 contam como casa.<br><br><b>Sessão MRPA</b> (v5.40): escolha o protocolo (7 dias com 2 medidas de manhã e 2 à noite, ou 5 dias com 3 + 3 descartando o 1º dia — confirme com o cardiologista qual ele usa) e toque em Iniciar. O Resumo pede a leitura da manhã (até 12h) e da noite (a partir das 17h), com entrada na própria linha. A média segue a regra do protocolo, com manhã e noite separadas, e vai para o painel CV e o resumo de consulta. Fora de sessão, o card Hoje tem a entrada rápida de pressão.</template>
+    <template class="help-src" id="helpBP">Cada leitura tem um <b>local</b>. <b>Casa</b> é comparada com a sua meta (Configurações; padrão abaixo de 130/80): 130/80 ou mais já conta como acima, porque a MRPA considera alterado a partir de 130/80. Ajuste ao que o cardiologista definir. <b>Consultório</b> segue a Diretriz Brasileira de Hipertensão 2025: normal &lt;120/80 · pré-hipertensão 120–139/80–89 · HA estágio 1 140–159/90–99 · estágio 2 160–179/100–109 · estágio 3 ≥180/110 (vale a pior entre sistólica e diastólica; confirme as categorias com o cardiologista). O status usa a média de 7 dias quando há 2 ou mais leituras em casa — uma leitura isolada não define a pressão. Meça sentado, em repouso, sempre nos mesmos horários; cafeína e o protocolo hormonal elevam a PA. Registros anteriores à v5.30 contam como casa.<br><br><b>Sessão MRPA</b> (v5.40): escolha o protocolo (7 dias com 2 medidas de manhã e 2 à noite, ou 5 dias com 3 + 3 descartando o 1º dia — confirme com o cardiologista qual ele usa) e toque em Iniciar. O Resumo pede a leitura da manhã (até 12h) e da noite (a partir das 17h), com entrada na própria linha. A média segue a regra do protocolo, com manhã e noite separadas, e vai para o painel CV e o resumo de consulta. Fora de sessão, o card Hoje tem a entrada rápida de pressão.<br><br><b>Pontual</b> (v6.30): leitura fora da rotina — um sintoma, depois de uma dose nova, de tarde. Escolha "Casa · pontual" e escreva o motivo na nota. Ela fica na lista e no gráfico (ponto vazado), mas fora da média de 7 dias, da FC de repouso, do painel CV, da consulta e do lembrete de medir em casa.</template>
+    <template class="help-src" id="helpPaImp">Importa as leituras do medidor de pressão (OMRON). O CSV exportado no app OMRON connect vira o arquivo <b>laudos/pa_AAAA-MM-DD.json</b> pelo Claude Code (skill laudo-control); aqui você escolhe o arquivo e confere antes de gravar.<br><br><b>O app aplica o protocolo:</b> manhã até 12h e noite a partir das 17h; em cada período descarta a 1ª leitura e fica com as 2 seguintes (3 numa sessão de 5 dias · 3 + 3); as demais não entram. Por isso, meça <b>3 vezes</b> por período. Leitura de tarde, ou de um período sem leituras suficientes, entra como <b>pontual</b>. Leitura que o aparelho marcou (movimento, braçadeira, posição, batimento irregular, possível fibrilação) não entra.<br><br>Leitura igual a uma já gravada (mesmos valores, até 2 min) não duplica. Se o arquivo pedir uma sessão MRPA, ela abre junto e as leituras do protocolo naqueles dias entram nela. Um desfazer volta tudo.</template>
   </div>
 
   <div class="card" data-sec="cardio">
@@ -1174,7 +1178,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:11px;font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.20</div>
+  <div style="text-align:center;color:var(--muted);font-size:11px;font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.30</div>
 </section>
 
 </main>
@@ -1947,6 +1951,84 @@ function bpDue(lastKey,every,consultKey,sessStart,hoje){
   if(every>0&&(days==null||days>=every))return {why:"intervalo",days};
   return null;
 }
+
+// ---------- Pressão do medidor e leitura pontual — v6.30 ----------
+// Protocolos de sessão MRPA (K1, v5.40; no bloco de cálculo desde a v6.30 para o filtro do medidor).
+const MRPA_PROTOS={"7x2":{lbl:"7 dias · 2 de manhã + 2 à noite",days:7,per:2,discardFirst:false},"5x3":{lbl:"5 dias · 3 + 3, descarta o 1º dia",days:5,per:3,discardFirst:true}};
+// Arquivo da skill laudo-control para o medidor de pressão (CSV do OMRON connect): {formato:"control-pa", versao:1, gerado,
+//  fonte:{aparelho, arquivo}, sessao:{proto, start}|null, leituras:[{data:"AAAA-MM-DD HH:MM", sis, dia, fc?, avisos?:[…]}]}.
+// O arquivo só transcreve; quem aplica o protocolo é o app (bpProtoPick), com a regra PA_RULE.
+const PA_FMT=1;
+// Regra do medidor: por período (manhã até 12h, noite a partir das 17h) descarta a 1ª leitura e fica com as "per" seguintes.
+const PA_RULE={per:2,discardFirst:true};
+const paHm=d=>String(d).slice(11,16);
+// CSV do OMRON connect (cabeçalho em pt-BR ou inglês) → {err:"cabecalho"} ou {err:null, dev, rows:[{date:"YYYY-MM-DDTHH:MM",
+//   sys, dia, hr, flags:["movimento"|"braçadeira"|"posição"|"irregular"|"fibrilação"]}], bad: linhas ilegíveis}.
+function parseOmronCsv(txt){
+  const cells=l=>{const out=[];let cur="",q=false;for(let i=0;i<l.length;i++){const c=l[i];
+      if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+      else if(c==='"')q=true;else if(c===","){out.push(cur);cur="";}else cur+=c;}
+    out.push(cur);return out.map(s=>s.trim());};
+  const lines=String(txt||"").replace(/^\uFEFF/,"").split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return {err:"cabecalho"};
+  const H=cells(lines[0]),col=re=>H.findIndex(h=>re.test(h));
+  const C={date:col(/^(data da medi|measurement date|date)/i),sys:col(/^(sys|sist)/i),dia:col(/^(dia\b|diast)/i),hr:col(/^(pulso|pulse)/i),dev:col(/^(dispositivo|device)/i)};
+  if(C.date<0||C.sys<0||C.dia<0)return {err:"cabecalho"};
+  const F=[["movimento",/(movimento|movement)/i],["braçadeira",/(braçadeira|cuff)/i],["posição",/(posicionamento|position)/i],
+    ["irregular",/^(batimento.*irregular|irregular)/i],["fibrilação",/(fibrila|afib|atrial)/i]].map(([k,re])=>[k,col(re)]).filter(x=>x[1]>=0);
+  const okFlag=v=>v===""||/^(n[ãa]o detectado|not detected|ok|none|-)$/i.test(v);
+  const rows=[];let bad=0;const devs={};
+  lines.slice(1).forEach(l=>{const c=cells(l),z=x=>String(x).padStart(2,"0");
+    let m=String(c[C.date]||"").match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})[ T](\d{1,2}):(\d{2})/),date=null;
+    if(m)date=m[1]+"-"+z(m[2])+"-"+z(m[3])+"T"+z(m[4])+":"+m[5];
+    else if((m=String(c[C.date]||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2})/)))date=m[3]+"-"+z(m[2])+"-"+z(m[1])+"T"+z(m[4])+":"+m[5];
+    const sys=parseInt(c[C.sys],10),dia=parseInt(c[C.dia],10),hr=C.hr>=0?parseInt(c[C.hr],10):NaN;
+    if(!date||isNaN(+new Date(date))||!(sys>=60&&sys<=260&&dia>=30&&dia<=160&&sys>dia)){bad++;return;}
+    const dv=C.dev>=0?c[C.dev]:"";if(dv)devs[dv]=(devs[dv]||0)+1;
+    rows.push({date,sys,dia,hr:hr>=25&&hr<=220?hr:null,flags:F.filter(([k,i])=>!okFlag(c[i]||"")).map(([k])=>k)});});
+  rows.sort((a,b)=>a.date.localeCompare(b.date));
+  const dev=Object.keys(devs).sort((a,b)=>devs[b]-devs[a])[0]||"";
+  return {err:null,dev,rows,bad};
+}
+// Arquivo control-pa → {err:"formato"|"versao"|"vazio"} ou {err:null, aparelho, arquivo, sessao:{proto, start, days, per,
+//   discardFirst}|null, rd:[{date, sys, dia, hr, flags}] (por data), bad:[{data, why:"data"|"valor"}]}. hoje: data no futuro é erro.
+function parsePa(j,hoje){
+  if(!j||typeof j!=="object"||Array.isArray(j)||j.formato!=="control-pa")return {err:"formato"};
+  if(!(+j.versao>=1&&+j.versao<=PA_FMT))return {err:"versao"};
+  if(!Array.isArray(j.leituras)||!j.leituras.length)return {err:"vazio"};
+  const rd=[],bad=[];
+  j.leituras.forEach(x=>{if(!x||typeof x!=="object")return bad.push({data:"",why:"valor"});
+    const ds=String(x.data||""),m=ds.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/);
+    if(!m||isNaN(+new Date(m[1]+"T"+m[2]+":"+m[3]))||(hoje&&m[1]>hoje))return bad.push({data:ds,why:"data"});
+    const sys=+x.sis,dia=+x.dia,hr=x.fc==null||x.fc===""?null:+x.fc;
+    if(!(Number.isInteger(sys)&&Number.isInteger(dia)&&sys>=60&&sys<=260&&dia>=30&&dia<=160&&sys>dia))return bad.push({data:ds,why:"valor"});
+    rd.push({date:m[1]+"T"+m[2]+":"+m[3],sys,dia,hr:hr>=25&&hr<=220?hr:null,flags:(Array.isArray(x.avisos)?x.avisos:[]).map(String).filter(Boolean)});});
+  rd.sort((a,b)=>a.date.localeCompare(b.date));
+  const s=j.sessao&&typeof j.sessao==="object"?j.sessao:null,P=s&&MRPA_PROTOS[s.proto];
+  const sessao=P&&/^\d{4}-\d{2}-\d{2}$/.test(String(s.start||""))&&(!hoje||s.start<=hoje)?{proto:s.proto,start:s.start,days:P.days,per:P.per,discardFirst:P.discardFirst}:null;
+  const f=j.fonte&&typeof j.fonte==="object"?j.fonte:{};
+  return {err:null,aparelho:f.aparelho?String(f.aparelho):"",arquivo:f.arquivo?String(f.arquivo):"",sessao,rd,bad};
+}
+// Protocolo sobre as leituras do medidor. rd: [{date, flags?}] · rule: {per, discardFirst} · sessions: [{start, days, per}]
+// (dentro de uma sessão vale o "per" dela). → lista paralela [{use, why, period}]:
+//   "fora": why "aviso" (o aparelho marcou), "1ª" (descartada) ou "excedente" (além das per do período);
+//   "spot" (pontual): why "tarde" (12h–17h) ou "incompleto" (o período não tem leituras para o protocolo);
+//   "proto": entra pelo protocolo, com period "m"|"n".
+function bpProtoPick(rd,rule,sessions){
+  const R=rule||PA_RULE,skip=R.discardFirst?1:0,out=(rd||[]).map(()=>null),groups={};
+  const perOf=k=>{const s=(sessions||[]).find(s=>s.start<=k&&k<=addDaysKey(s.start,s.days-1));return s?s.per:R.per;};
+  (rd||[]).forEach((r,i)=>{
+    if(r.flags&&r.flags.length){out[i]={use:"fora",why:"aviso",period:null};return;}
+    const h=+String(r.date).slice(11,13),p=h<12?"m":h>=17?"n":null;
+    if(!p){out[i]={use:"spot",why:"tarde",period:null};return;}
+    const g=String(r.date).slice(0,10)+p;(groups[g]=groups[g]||[]).push(i);});
+  Object.keys(groups).forEach(g=>{
+    const ix=groups[g].sort((a,b)=>String(rd[a].date).localeCompare(String(rd[b].date))||a-b),p=g.slice(10),per=perOf(g.slice(0,10));
+    if(ix.length<per+skip){ix.forEach(i=>{out[i]={use:"spot",why:"incompleto",period:p};});return;}
+    ix.forEach((i,n)=>{out[i]=n<skip?{use:"fora",why:"1ª",period:p}:n<skip+per?{use:"proto",why:"",period:p}:{use:"fora",why:"excedente",period:p};});});
+  return out;
+}
+// Mesma leitura (já gravada): mesmos valores com até 2 min de diferença.
+const bpSame=(a,b)=>!!a&&!!b&&a.sys===b.sys&&a.dia===b.dia&&Math.abs(+new Date(a.date)-+new Date(b.date))<=120000;
 </script>
 <script>
 "use strict";
@@ -2445,7 +2527,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.20";
+const APP_VERSION="6.30";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2467,7 +2549,7 @@ const DEFAULT_SUPP_RULES=[{id:"fe",a:"fe",b:["zin","mgb","nac","R5"],h:2,why:"fe
 // Âncora padrão dos blocos do protocolo v2.4 na refeição (a linha do dia junta bloco e refeição no mesmo horário).
 const DEFAULT_BLOCK_MEAL={b1:"R1",b2:"R2",b5:"R4"};
 // K1 (v5.40): protocolos de MRPA (Diretriz Brasileira) — confirmar com o cardiologista qual ele usa.
-const MRPA_PROTOS={"7x2":{lbl:"7 dias · 2 de manhã + 2 à noite",days:7,per:2,discardFirst:false},"5x3":{lbl:"5 dias · 3 + 3, descarta o 1º dia",days:5,per:3,discardFirst:true}};
+// MRPA_PROTOS: no bloco de cálculo (v6.30).
 
 // ---------- state ----------
 let db=load();
@@ -3033,7 +3115,7 @@ function editDose(kind,rec){
 function editBio(rec){goCard("bio","#bWeight");startEdit("bio",rec,r=>{fillInbody(r);$("#bWeight").value=r.weight??"";$("#bBf").value=r.bf??"";$("#bSmm").value=r.smm??"";$("#bVisc").value=r.visceral??"";if(r.method)$("#bMethod").value=r.method;$("#bDate").value=dkey(r.date);});}
 // D1/D2/D6 (v5.31) · M1 (v5.40): o campo volta com o sinal e na unidade digitada; grupos com valor abrem (fillLabForm).
 function editLab(rec){goCard("bio","#labForm");startEdit("lab",rec,r=>{fillLabForm(r);$("#lDate").value=dkey(r.date);$("#labRefBox").open=false;});}
-function editBp(rec){goCard("bio","#bpSys");startEdit("bp",rec,r=>{$("#bpSys").value=r.sys;$("#bpDia").value=r.dia;$("#bpHr").value=r.hr??"";$("#bpNote").value=r.note||"";$("#bpCtx").value=r.ctx==="cons"?"cons":"casa";$("#bpDate").value=String(r.date).slice(0,16);});}
+function editBp(rec){goCard("bio","#bpSys");startEdit("bp",rec,r=>{$("#bpSys").value=r.sys;$("#bpDia").value=r.dia;$("#bpHr").value=r.hr??"";$("#bpNote").value=r.note||"";$("#bpCtx").value=r.ctx==="cons"?"cons":r.spot?"spot":"casa";$("#bpDate").value=String(r.date).slice(0,16);});}
 // Botões da linha de próxima dose: Registrar (âmbar se vencida) + Encerrar, numa linha abaixo do texto.
 function doseActions(kind,drug,due){
   const box=document.createElement("div");box.className="row-actions";
@@ -4591,7 +4673,8 @@ $("#btnLaudo").onclick=()=>$("#fileLaudo").click();
 $("#fileLaudo").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=new FileReader();
   r.onload=()=>{let j=null;try{j=JSON.parse(r.result);}catch(err){}if(!j)return toast("Arquivo inválido — não é um laudo do Control");impRoute(j);};r.readAsText(f);};
 // T9 (v6.10): os dois botões aceitam os dois arquivos — o formato decide a conferência (exames ou InBody).
-function impRoute(j){if(j&&j.formato==="control-bio"){goView("bio:corpo");bioImpLoad(j);}else{if(j&&j.formato==="control-laudo")goView("bio:exames");laudoLoad(j);}}
+// v6.30: e o do medidor de pressão (control-pa) vai para Saúde › Cardio.
+function impRoute(j){if(j&&j.formato==="control-pa"){goView("bio:cardio");paImpLoad(j);}else if(j&&j.formato==="control-bio"){goView("bio:corpo");bioImpLoad(j);}else{if(j&&j.formato==="control-laudo")goView("bio:exames");laudoLoad(j);}}
 // ---------- Em acompanhamento + catálogo — M1 (v5.40) ----------
 // Último valor de cada marcador acompanhado contra a meta pessoal (ou a faixa do laudo), em barra: faixa (verde),
 // meta (contorno âmbar), anterior (traço) e atual (ponto). Fora da meta/faixa primeiro, depois reteste vencido.
@@ -5177,6 +5260,7 @@ function renderWeightTrend(){
 // pessoal; consultório pela Diretriz Brasileira 2025. Registros sem ctx (anteriores à v5.30) contam como casa.
 const bpCtxOf=p=>p&&p.ctx==="cons"?"cons":"casa";
 const BP_CTX_LBL={casa:"casa",cons:"consultório"};
+const bpWhere=p=>p.spot?"pontual":BP_CTX_LBL[bpCtxOf(p)];
 function bpClass(s,d,ctx){
   const c=bpLevel(s,d,ctx||"casa",db.settings.bpTarget);
   return {...c,col:s==null||d==null?PAL.muted:c.lvl>=3?PAL.red:c.lvl>=1?PAL.amber:PAL.green};
@@ -5184,24 +5268,25 @@ function bpClass(s,d,ctx){
 const bpTargetTxt=()=>{const t=db.settings.bpTarget||{sys:130,dia:80};return "meta < "+t.sys+"/"+t.dia;};
 // Resumo para status e painel CV: leituras de casa (senão, de consultório) — média 7d com ≥ 2 leituras.
 function bpMain(){
-  const home=db.pressures.filter(p=>bpCtxOf(p)==="casa"),ctx=home.length?"casa":"cons";
-  const sm=bpSummary(home.length?home:db.pressures);if(!sm)return null;
+  // v6.30: leitura pontual (spot) fica fora do status, da FC de repouso, do painel CV e da consulta.
+  const base=db.pressures.filter(p=>!p.spot),home=base.filter(p=>bpCtxOf(p)==="casa"),ctx=home.length?"casa":"cons";
+  const sm=bpSummary(home.length?home:base);if(!sm)return null;
   return {...sm,ctx,cls:bpClass(sm.sys,sm.dia,ctx)};
 }
 function renderPressure(){
   if(!$("#bpKpi"))return;
   const list=db.pressures.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
   const last=list[0];
-  const wk=Date.now()-7*864e5, recent=list.filter(p=>+new Date(p.date)>=wk);
+  const wk=Date.now()-7*864e5, recent=list.filter(p=>!p.spot&&+new Date(p.date)>=wk);
   const avg=arr=>{const v=arr.filter(x=>x!=null);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):null;};
   const aS=avg(recent.map(p=>p.sys)),aD=avg(recent.map(p=>p.dia)),aH=avg(recent.map(p=>p.hr));
   const cls=last?bpClass(last.sys,last.dia,bpCtxOf(last)):bpClass(null,null);
   const home7=recent.filter(p=>bpCtxOf(p)==="casa"),hS=avg(home7.map(p=>p.sys)),hD=avg(home7.map(p=>p.dia));
   setText("bpHint",last?bpTargetTxt()+" em casa":"sem registros");
   $("#bpKpi").innerHTML=kpi3(
-    [last?`${last.sys}/${last.dia}`:"—","última · "+(last?BP_CTX_LBL[bpCtxOf(last)]:"—"),last?"color:"+cls.col:""],
+    [last?`${last.sys}/${last.dia}`:"—","última · "+(last?bpWhere(last):"—"),last?"color:"+cls.col:""],
     [home7.length>=2?`${hS}/${hD}`:"—","média 7d casa",home7.length>=2?"color:"+bpClass(hS,hD,"casa").col:""],
-    [aH!=null?aH:(last&&last.hr!=null?last.hr:"—"),"FC repouso"]);
+    [aH!=null?aH:(last&&!last.spot&&last.hr!=null?last.hr:"—"),"FC repouso"]);
   const st=$("#bpStatus"),m=bpMain();
   if(m){
     const base=m.mode==="avg7"?`Média de 7 dias (${m.n} leituras, ${BP_CTX_LBL[m.ctx]}): <b>${m.sys}/${m.dia}</b> — ${m.cls.lbl}`
@@ -5214,18 +5299,23 @@ function renderPressure(){
     if(m.mode==="last")msg+=" Uma leitura isolada não define a pressão: meça de manhã e à noite por alguns dias (ou o protocolo que o médico pedir).";
     st.className=cl;st.style.margin="8px 0 0";st.innerHTML=msg;
   }else{st.className="";st.innerHTML="";}
-  const pts=list.slice().reverse();
+  // v6.30: a linha passa só pelas leituras de rotina; a pontual é ponto vazado fora da linha.
+  const pts=list.slice().reverse(),sp=p=>!!p.spot,ln=f=>pts.map(p=>sp(p)?null:p[f]);
   if(!pts.length)clearCanvas("chBP","sem registros de pressão");
-  else mkChart("chBP",{panDates:pts.map(p=>p.date),type:"line",data:{labels:pts.map(p=>fmtDate(p.date)),datasets:[
-    {label:"Sistólica",data:pts.map(p=>p.sys),borderColor:PAL.red,backgroundColor:PAL.red,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
-    {label:"Diastólica",data:pts.map(p=>p.dia),borderColor:PAL.blue,backgroundColor:PAL.blue,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
-    {label:"FC",data:pts.map(p=>p.hr),borderColor:PAL.muted,backgroundColor:PAL.muted,borderWidth:1.5,borderDash:[4,3],tension:.3,pointRadius:0,spanGaps:true}
-  ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,y:leftY("mmHg / bpm",{beginAtZero:false})}}});
+  else{const ds=[
+    {label:"Sistólica",data:ln("sys"),borderColor:PAL.red,backgroundColor:PAL.red,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
+    {label:"Diastólica",data:ln("dia"),borderColor:PAL.blue,backgroundColor:PAL.blue,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
+    {label:"FC",data:ln("hr"),borderColor:PAL.muted,backgroundColor:PAL.muted,borderWidth:1.5,borderDash:[4,3],tension:.3,pointRadius:0,spanGaps:true}];
+    if(pts.some(sp))[["sys","Pontual",PAL.red],["dia","Pontual (diast.)",PAL.blue]].forEach(([f,l,c],i)=>ds.push({label:l,data:pts.map(p=>sp(p)?p[f]:null),
+      borderColor:c,backgroundColor:"#1B1F24",borderWidth:1.5,showLine:false,pointRadius:4,pointHoverRadius:5,noLegend:i>0}));
+    const lg=baseOpts.plugins.legend;
+    mkChart("chBP",{panDates:pts.map(p=>p.date),type:"line",data:{labels:pts.map(p=>fmtDate(p.date)),datasets:ds},
+      options:{...baseOpts,plugins:{...baseOpts.plugins,legend:{...lg,labels:{...lg.labels,filter:(it,d)=>!d.datasets[it.datasetIndex].noLegend}}},scales:{x:baseOpts.scales.x,y:leftY("mmHg / bpm",{beginAtZero:false})}}});}
   const el=$("#bpList");el.innerHTML="";
   list.slice(0,30).forEach(p=>{
     const c=bpClass(p.sys,p.dia,bpCtxOf(p));
     const row=document.createElement("div");row.className="log-item";
-    row.innerHTML=`<div class="log-swatch" style="background:${c.col}"></div><div class="log-main"><div class="t">${p.sys}/${p.dia}${p.hr!=null?` · ${p.hr} bpm`:""}</div><div class="s">${c.lbl} · ${BP_CTX_LBL[bpCtxOf(p)]} · ${fmtDate(p.date)}${p.note?" · "+esc(p.note):""}</div></div><button class="del">×</button>`;
+    row.innerHTML=`<div class="log-swatch" style="background:${c.col}"></div><div class="log-main"><div class="t">${p.sys}/${p.dia}${p.hr!=null?` · ${p.hr} bpm`:""}</div><div class="s">${c.lbl} · ${bpWhere(p)} · ${fmtDate(p.date)}${p.note?" · "+esc(p.note):""}</div></div><button class="del">×</button>`;
     editable(row,()=>editBp(p));
     row.querySelector(".del").onclick=()=>{db.pressures=db.pressures.filter(x=>x.id!==p.id);save();renderPressure();renderCVDashboard();toast("Registro removido",()=>{db.pressures.push(p);save();renderPressure();renderCVDashboard();});};
     el.appendChild(row);
@@ -5234,9 +5324,9 @@ function renderPressure(){
 $("#bpSave").onclick=()=>{
   const s=parseInt($("#bpSys").value,10),d=parseInt($("#bpDia").value,10),h=parseInt($("#bpHr").value,10);
   if(isNaN(s)||isNaN(d))return toast("Informe sistólica e diastólica");
-  const f={date:$("#bpDate").value||nowLocalInput(),sys:s,dia:d,hr:isNaN(h)?null:h,ctx:$("#bpCtx").value==="cons"?"cons":"casa",note:$("#bpNote").value||""};
+  const w=$("#bpCtx").value,f={date:$("#bpDate").value||nowLocalInput(),sys:s,dia:d,hr:isNaN(h)?null:h,ctx:w==="cons"?"cons":"casa",note:$("#bpNote").value||"",spot:w==="spot"?true:undefined};
   if(editRec("bp"))return commitEdit("bp",f,()=>{renderPressure();renderCVDashboard();});
-  db.pressures.push({id:uid(),...f});
+  const rec={id:uid(),...f};if(!rec.spot)delete rec.spot;db.pressures.push(rec);
   save();$("#bpSys").value="";$("#bpDia").value="";$("#bpHr").value="";$("#bpNote").value="";$("#bpCtx").value="casa";
   renderPressure();renderCVDashboard();toast("Pressão salva ✓");
 };
@@ -5271,7 +5361,7 @@ function mrpaBegin(k){
 // Configurações, a próxima consulta de cardiologia e a última sessão MRPA. Fora de sessão.
 function bpPending(){
   if(mrpaActive())return null;
-  const home=db.pressures.filter(x=>(x.ctx||"casa")==="casa"&&x.date).map(x=>dkey(x.date)).sort(),cc=lastConsult("cardio"),ss=(db.mrpa||[]).map(x=>x.start).sort();
+  const home=db.pressures.filter(x=>(x.ctx||"casa")==="casa"&&!x.spot&&x.date).map(x=>dkey(x.date)).sort(),cc=lastConsult("cardio"),ss=(db.mrpa||[]).map(x=>x.start).sort();
   return bpDue(home[home.length-1]||null,db.settings.bpDays!=null?db.settings.bpDays:30,cc&&cc.next||null,ss[ss.length-1]||null,todayInput());
 }
 function mrpaAvgTxt(a){return a?`${a.sys}/${a.dia} (n = ${a.n})`:"—";}
@@ -5303,6 +5393,79 @@ function renderMrpa(){
   $("#mrpaHr").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();$("#mrpaSave").click();}};
   $("#mrpaEnd").onclick=()=>{s.endedAt=t;save();refreshViews(["bio","resumo"]);toast("Sessão MRPA encerrada",()=>{s.endedAt=null;save();refreshViews(["bio","resumo"]);});};
 }
+// ---------- Importar medidor de pressão — v6.30 ----------
+// parsePa/bpProtoPick (bloco de cálculo) leem o arquivo e aplicam o protocolo (PA_RULE); nada grava antes de "Importar".
+// Protocolo → leitura de casa com period (e mrpa, se cair numa sessão); pontual → spot:true; fora → não entra.
+// Leitura igual a uma gravada (bpSame) não duplica: só ganha a sessão, se for do protocolo. Um desfazer volta tudo.
+let paImp=null;
+const PA_WHY={aviso:"aviso do aparelho","1ª":"1ª do período, descartada",excedente:"além do protocolo",tarde:"à tarde (12h–17h)",incompleto:"período incompleto"};
+// Sessão pedida pelo arquivo que ainda não existe (nenhuma sessão do app cruza aqueles dias) — ou null.
+function paSessNew(){
+  const s=paImp&&paImp.p.sessao;if(!s)return null;const end=addDaysKey(s.start,s.days-1);
+  return (db.mrpa||[]).some(x=>x.start<=end&&s.start<=addDaysKey(x.start,x.days-1))?null:{...s,end};
+}
+function paCompute(){
+  const ns=paImp.sess?paSessNew():null,ss=(db.mrpa||[]).map(x=>({id:x.id,start:x.start,days:x.days,per:x.per}));
+  if(ns)ss.push({id:"new",start:ns.start,days:ns.days,per:ns.per});
+  const pk=bpProtoPick(paImp.p.rd,PA_RULE,ss);
+  return paImp.p.rd.map((r,i)=>{const k=pk[i],day=r.date.slice(0,10),s=k.use==="proto"?ss.find(x=>x.start<=day&&day<=addDaysKey(x.start,x.days-1)):null;
+    return {r,k,sid:s?s.id:null,dup:db.pressures.find(x=>bpSame(x,r))||null};});
+}
+function paImpLoad(j){
+  const p=parsePa(j,todayInput());
+  if(p.err)return toast(p.err==="formato"?"Arquivo inválido — não é um arquivo do medidor para o Control":p.err==="versao"?"Arquivo de uma versão mais nova — atualize o app":"Arquivo sem leituras");
+  paImp={p,sess:!!p.sessao,on:{proto:true,spot:true}};renderPaImp();
+  const b=$("#paImpBox");if(b){b.scrollIntoView({block:"start"});window.scrollBy(0,-56);}
+}
+const paTake=it=>paImp.on[it.k.use]&&!it.dup;
+function renderPaImp(){
+  const el=$("#paImpBox");if(!el)return;if(!paImp){el.innerHTML="";return;}
+  const {p}=paImp,its=paCompute(),d5=k=>fmtD(k+"T12:00:00").slice(0,5),pl=(n,a,b)=>n+" "+(n===1?a:b),v=r=>r.sys+"/"+r.dia;
+  const at=r=>d5(r.date.slice(0,10))+" "+paHm(r.date),ks=p.rd.map(r=>r.date.slice(0,10));
+  const pro=its.filter(x=>x.k.use==="proto"),spo=its.filter(x=>x.k.use==="spot"),fora=its.filter(x=>x.k.use==="fora"),dup=its.filter(x=>x.dup&&x.k.use!=="fora");
+  const grp={};pro.concat(fora.filter(x=>x.k.period)).forEach(x=>{const g=x.r.date.slice(0,10)+x.k.period;(grp[g]=grp[g]||[]).push(x);});
+  const per=Object.keys(grp).filter(g=>grp[g].some(x=>x.k.use==="proto")).sort().map(g=>{const a=grp[g];
+    return `<span class="num">${d5(g.slice(0,10))}</span> ${MRPA_P[g.slice(10)]} · <span class="num">`+a.filter(x=>x.k.use==="proto").map(x=>v(x.r)).join(" · ")+"</span>"+
+      (a.some(x=>x.k.use==="fora")?` <span class="muted">(fora: <span class="num">${a.filter(x=>x.k.use==="fora").map(x=>v(x.r)).join(", ")}</span>)</span>`:"");});
+  let h=`<div class="note laudo"><div class="li-h"><b>Medidor${p.aparelho?" · "+esc(p.aparelho):""}</b> · ${pl(p.rd.length,"leitura","leituras")}${ks.length?" ("+d5(ks[0])+(ks.length>1?" a "+d5(ks[ks.length-1]):"")+")":""}</div>`;
+  h+=`<label class="li-row"><input type="checkbox" data-k="proto"${paImp.on.proto?" checked":""}${pro.length?"":" disabled"}><span class="li-m"><b>Protocolo</b> · ${pl(pro.length,"leitura","leituras")} em ${pl(per.length,"período","períodos")}<span class="li-o">Manhã até 12h e noite a partir das 17h: descarta a 1ª de cada período e fica com as ${PA_RULE.per} seguintes.</span></span></label>`;
+  if(per.length)h+=`<details><summary>Ver por período</summary><div class="li-list">${per.join("<br>")}</div></details>`;
+  h+=`<label class="li-row"><input type="checkbox" data-k="spot"${paImp.on.spot?" checked":""}${spo.length?"":" disabled"}><span class="li-m"><b>Pontuais</b> · ${pl(spo.length,"leitura","leituras")}<span class="li-o">Ficam na lista e no gráfico, fora das médias, da FC de repouso e do lembrete.</span></span></label>`;
+  if(spo.length)h+=`<details><summary>Ver as pontuais</summary><div class="li-list">${spo.map(x=>`<span class="num">${at(x.r)} · ${v(x.r)}</span> — ${PA_WHY[x.k.why]}`).join("<br>")}</div></details>`;
+  const ns=p.sessao&&paSessNew();
+  if(ns)h+=`<label class="li-row"><input type="checkbox" id="paSess"${paImp.sess?" checked":""}><span class="li-m"><b>Sessão MRPA</b> · ${esc(MRPA_PROTOS[ns.proto].lbl)} · ${d5(ns.start)} a ${d5(ns.end)}<span class="li-o">Abre junto; as leituras do protocolo nesses dias entram nela.</span></span></label>`;
+  else if(p.sessao)h+=`<div class="li-row" style="cursor:default"><span class="li-m">Sessão MRPA pedida pelo arquivo: já há uma sessão nesses dias no app; as leituras do protocolo entram nela.</span></div>`;
+  if(dup.length)h+=`<details><summary>Já no app · ${dup.length}</summary><div class="li-list num">${dup.map(x=>at(x.r)+" · "+v(x.r)).join("<br>")}</div></details>`;
+  const bad=fora.map(x=>`<span class="num">${at(x.r)} · ${v(x.r)}</span> — ${PA_WHY[x.k.why]}${x.k.why==="aviso"?": "+esc(x.r.flags.join(", ")):""}`)
+    .concat(p.bad.map(x=>esc(x.data||"?")+" — "+(x.why==="data"?"data inválida ou no futuro":"valor ilegível")));
+  if(bad.length)h+=`<details><summary>Não importadas · ${bad.length}</summary><div class="li-list">${bad.join("<br>")}</div></details>`;
+  h+=`<div class="row-actions" style="margin-top:10px"><button class="btn-ghost btn-sm" id="paCancel">Cancelar</button><button class="btn-amber btn-sm" id="paGo"></button></div></div>`;
+  el.innerHTML=h;
+  const n=its.filter(paTake).length,link=paImp.on.proto?its.filter(x=>x.dup&&x.k.use==="proto"&&x.sid&&!x.dup.mrpa).length:0,b=$("#paGo");
+  b.disabled=!n&&!link;b.textContent=n?"Importar "+pl(n,"leitura","leituras"):link?"Vincular à sessão":"Nada a importar";
+  el.querySelectorAll("input[data-k]").forEach(cb=>cb.onchange=()=>{paImp.on[cb.dataset.k]=cb.checked;renderPaImp();});
+  const sc=$("#paSess");if(sc)sc.onchange=()=>{paImp.sess=sc.checked;renderPaImp();};
+  $("#paCancel").onclick=()=>{paImp=null;renderPaImp();};
+  b.onclick=paImpApply;
+}
+function paImpApply(){
+  if(!paImp)return;const before=JSON.parse(JSON.stringify(db.pressures)),beforeM=JSON.parse(JSON.stringify(db.mrpa||[]));
+  const its=paCompute(),nd=paImp.sess?paSessNew():null,dev=paImp.p.aparelho;let ns=null,n=0,nl=0;
+  const sid=x=>x==="new"?(ns||(ns={id:uid(),start:nd.start,proto:nd.proto,days:nd.days,per:nd.per,discardFirst:nd.discardFirst,endedAt:null})).id:x;
+  its.forEach(it=>{const u=it.k.use;if(u==="fora"||!paImp.on[u])return;
+    if(it.dup){if(u==="proto"&&it.sid&&!it.dup.mrpa){it.dup.mrpa=sid(it.sid);it.dup.period=it.k.period;delete it.dup.spot;nl++;}return;}
+    const rec={id:uid(),date:it.r.date,sys:it.r.sys,dia:it.r.dia,hr:it.r.hr,ctx:"casa",note:"",src:"medidor"};if(dev)rec.dev=dev;
+    if(u==="proto"){rec.period=it.k.period;if(it.sid){rec.mrpa=sid(it.sid);rec.note="MRPA";}}else rec.spot=true;
+    db.pressures.push(rec);n++;});
+  if(!n&&!nl)return toast("Nada a importar");
+  if(ns){db.mrpa.push(ns);db.settings.mrpaProto=ns.proto;}
+  save();paImp=null;renderPaImp();refreshViews(["bio","resumo","consulta"]);
+  toast("Medidor importado ✓ "+(n?n+" leitura"+(n===1?"":"s"):"")+(nl?(n?" · ":"")+nl+" vinculada"+(nl===1?"":"s")+" à sessão":"")+(ns?" · sessão MRPA aberta":""),
+    ()=>{db.pressures=before;db.mrpa=beforeM;save();refreshViews(["bio","resumo","consulta"]);});
+}
+$("#btnPaImp").onclick=()=>$("#filePa").click();
+$("#filePa").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=new FileReader();
+  r.onload=()=>{let j=null;try{j=JSON.parse(r.result);}catch(err){}if(!j)return toast("Arquivo inválido — não é um arquivo do medidor para o Control");impRoute(j);};r.readAsText(f);};
 // Resumo: pendência da sessão (manhã/noite) com entrada na própria linha; fora de sessão, entrada rápida de PA.
 function mrpaPending(){
   const s=mrpaActive(),p=mrpaNowPeriod();if(!s||!p)return null;
@@ -6138,7 +6301,7 @@ const EXPORT_FIELDS={
   biometrics:"Biometria: {id, date, weight kg, bf %GC, smm massa muscular esquelética kg, visceral nível, method, ecw/tbw razão água extracelular/total, bmr kcal, pha ângulo de fase, seg {ra, la, tr, rl, ll} massa magra por segmento, prot proteína kg, whr relação cintura-quadril, sheet (foto da folha do InBody), src 'inbody' quando veio da importação, hist true = histórico da folha em números inteiros (só peso e MME)}.",
   labs:"Exames: {id, date, phase, phaseType, <chave do marcador>: número na unidade canônica (dicionario.marcadores), q {chave: '>'|'<'}, u {chave: unidade do laudo}, r {chave: [mín, máx]} faixa do laudo, src 'laudo' quando o exame veio da importação do laudo (T8)}.",
   checkins:"Check-in subjetivo: {id, date, libido, energy, mood, sleep, irrit}, cada um 1–5.",
-  pressures:"Pressão arterial: {id, date local 'YYYY-MM-DDTHH:MM', sys e dia mmHg, hr bpm, ctx 'casa'|'cons' (consultório; ausente = casa), note, mrpa? id da sessão, period? 'm' manhã | 'n' noite}.",
+  pressures:"Pressão arterial: {id, date local 'YYYY-MM-DDTHH:MM', sys e dia mmHg, hr bpm, ctx 'casa'|'cons' (consultório; ausente = casa), note, mrpa? id da sessão, period? 'm' manhã | 'n' noite, spot? true = pontual (fora das médias, da FC de repouso e do lembrete), src? 'medidor' (importada), dev? modelo do aparelho}.",
   donations:"Doações e sangrias: {id, date, kind 'don'|'phl' (ausente = doação), vol mL (ausente = 450), place, triagem hb g/dL, hct %, sys, dia, hr; note}.",
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",

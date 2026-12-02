@@ -14,8 +14,9 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
+  // Só apaga caches do próprio Control: o Tracker (deeperblue2000.github.io/treino/) divide a mesma origem e o mesmo Cache Storage.
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("control-") && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

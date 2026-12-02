@@ -1113,7 +1113,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     </div>
     <details style="margin:8px 0"><summary>Ciclo de treino <span class="help" data-note-id="help15" data-help-title="Ciclo de treino" data-help-inline="1">?</span></summary>
       <div style="margin-top:9px">
-        <div class="field"><label>Sequência do ciclo (vírgula; use "descanso", "Regenerativo" ou a letra da ficha). O Regenerativo é o dia leve após o descanso; as fichas A/B/C/D rotacionam.</label>
+        <div class="field"><label>Sequência do ciclo (vírgula; use "plantão", "descanso", "Regenerativo" ou a letra da ficha). Plantão e descanso são dias sem treino; as fichas rotacionam. Padrão: A, B, C, plantão.</label>
           <textarea id="trPattern" rows="3" style="width:100%;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:10px;color:var(--txt);font-size:12px;font-family:'IBM Plex Mono',monospace;resize:vertical"></textarea></div>
         <button class="btn btn-ghost btn-sm" id="trSavePat" style="width:100%">Salvar sequência</button>
         <label style="margin-top:12px;display:block">Alinhar com hoje</label>
@@ -1122,7 +1122,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
           <button class="btn btn-ghost btn-sm" id="trShiftR" style="flex:1">Avançar ficha ▶</button>
         </div>
         <div id="trPreview" style="margin-top:12px"></div>
-        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use ◀ ▶ até o "hoje" do preview bater com o treino real. Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito.</template>
+        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use ◀ ▶ até o "hoje" do preview bater com o treino real (o plantão no dia do plantão). Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito. Com o Tracker conectado (mesmo e-mail), o treino salvo lá marca o dia aqui sozinho.</template>
       </div>
     </details>
     <details style="margin:8px 0"><summary>Personal</summary>
@@ -1178,7 +1178,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:11px;font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.30</div>
+  <div style="text-align:center;color:var(--muted);font-size:11px;font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.40</div>
 </section>
 
 </main>
@@ -2029,6 +2029,34 @@ function bpProtoPick(rd,rule,sessions){
 }
 // Mesma leitura (já gravada): mesmos valores com até 2 min de diferença.
 const bpSame=(a,b)=>!!a&&!!b&&a.sys===b.sys&&a.dia===b.dia&&Math.abs(+new Date(a.date)-+new Date(b.date))<=120000;
+
+// ---------- Ciclo de treino (C4 do Tracker, v6.40) ----------
+// "plantão" é dia sem treino, como o descanso (aceita com ou sem acento). Ciclo padrão: A→B→C→plantão.
+const TRAIN_PATTERN_DEF=["A","B","C","plantão"];
+const TRAIN_PATTERN_OLD=["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"];
+function isPlantao(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().slice(0,5)==="plant";}
+// Âncora do ciclo novo: o último dia com treino A registrado (A é o dia depois do plantão); null se não houver.
+function lastLetterDay(log,letter){let best=null;for(const k in log||{}){const e=log[k];if(e&&e.type==="train"&&e.letter===letter&&(!best||k>best))best=k;}return best;}
+
+// ---------- Treino vindo do Tracker (C2 do Tracker, v6.40) ----------
+// Sessões finalizadas do Tracker viram o registro de treino do dia em training.log, marcado src:"tracker" (sid = id da
+// sessão). Só mexe nos dias >= desde ("AAAA-MM-DD"). Registro feito à mão no Control nunca é sobrescrito; registro que
+// veio do Tracker acompanha a sessão (letra, personal) e sai se ela for excluída lá. Duas sessões no dia: vale a última.
+function trackerLogPatch(log,sessoes,desde){
+  const out=Object.assign({},log||{}),dia={},ch={add:[],upd:[],del:[],manual:[]};
+  for(const s of Array.isArray(sessoes)?sessoes:[]){
+    if(!s||!s.fim||typeof s.data!=="string"||!s.ficha||(desde&&s.data<desde))continue;
+    if(!dia[s.data]||s.inicio>dia[s.data].inicio)dia[s.data]=s;
+  }
+  for(const k of Object.keys(out)){const e=out[k];if(e&&e.src==="tracker"&&(!desde||k>=desde)&&!dia[k]){delete out[k];ch.del.push(k);}}
+  for(const k of Object.keys(dia).sort()){
+    const t=dia[k],e=out[k],v={type:"train",letter:String(t.ficha),ts:t.fim,personal:!!t.personal,src:"tracker",sid:t.id};
+    if(!e){out[k]=v;ch.add.push(k);}
+    else if(e.src==="tracker"){if(e.letter!==v.letter||!!e.personal!==v.personal||e.sid!==v.sid||e.ts!==v.ts){out[k]=v;ch.upd.push(k);}}
+    else ch.manual.push(k);
+  }
+  return Object.assign({log:out},ch);
+}
 </script>
 <script>
 "use strict";
@@ -2326,9 +2354,32 @@ async function sbRefresh(){
   }catch(e){_syncErr=true;}
   renderSyncState();
   if(localPending())schedulePush(300);
+  trkPull(false);
 }
 
 // ---- SYNC NA ABERTURA ----
+
+// ---- TRACKER (C2): o treino salvo no Tracker marca o dia aqui (somente leitura da tracker_data) ----
+// Mesmo login (mesmo user_id). Lê primeiro só o _syncTs; baixa data->sessoes quando ele muda. Nunca escreve na tracker_data.
+const TRK_SEEN_KEY="control_trk_seen",TRK_DAYS=14;
+let _trkBusy=false;
+async function trkPull(force){
+  const c=sbClient();if(!c||!_sbUser||_trkBusy)return;_trkBusy=true;
+  try{
+    const {data:t,error:e1}=await c.from("tracker_data").select("ts:data->_syncTs").eq("user_id",_sbUser.id).maybeSingle();
+    if(e1||!t)return;
+    const ts=String(t.ts??0);if(!force&&ts===localStorage.getItem(TRK_SEEN_KEY))return;
+    const {data,error}=await c.from("tracker_data").select("sessoes:data->sessoes").eq("user_id",_sbUser.id).maybeSingle();
+    if(error||!data||!Array.isArray(data.sessoes))return; // sem a lista (formato inesperado): não mexe em nada
+    const pt=trackerLogPatch(db.training.log,data.sessoes,dkey(addDays(today12(),-TRK_DAYS)));
+    try{localStorage.setItem(TRK_SEEN_KEY,ts);}catch(e){}
+    const n=pt.add.length+pt.upd.length+pt.del.length;if(!n)return;
+    const prev=JSON.parse(JSON.stringify(db.training.log));
+    db.training.log=pt.log;save();refreshTD();
+    const k=pt.add[pt.add.length-1];
+    toast(k&&n===1?"Tracker: treino "+pt.log[k].letter+" de "+fmtD(k+"T12:00:00")+" marcado ✓":"Tracker: "+n+(n===1?" dia de treino atualizado":" dias de treino atualizados"),()=>{db.training.log=prev;save();refreshTD();});
+  }catch(e){}finally{_trkBusy=false;}
+}
 async function sbInit(){
   const c=sbClient();if(!c){renderSyncState();return;}
   // Captura token da URL (magic link callback)
@@ -2366,6 +2417,7 @@ async function sbInit(){
   _sbReady=true;
   if(localPending())await sbPush(true);
   renderAuthState();renderSyncState();
+  trkPull(true);
   setInterval(()=>{if(localPending())sbPush(true);},180000); // rede de segurança
 }
 
@@ -2527,7 +2579,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.30";
+const APP_VERSION="6.40";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2562,7 +2614,7 @@ function load(){
 function fresh(){
   const sched=JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));sched.forEach(b=>b.meal=DEFAULT_BLOCK_MEAL[b.id]||null);
   return {schemaVersion:2,injections:[],biometrics:[],labs:[],checkins:[],daily:{},glp1:[],glp1sym:[],donations:[],pressures:[],
-    training:{pattern:["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"],anchor:null,log:{}},diet:{log:{}},
+    training:{pattern:TRAIN_PATTERN_DEF.slice(),anchor:null,log:{}},diet:{log:{}},
     drugs:DEFAULT_DRUGS.map(d=>({...d})),suppSchedule:sched,glp1Drugs:DEFAULT_GLP1.map(d=>({...d})),
     labMarkers:[],changes:[],mrpa:[],consults:[],suppVersions:[{id:"v0",date:todayInput(),base:true,schedule:JSON.parse(JSON.stringify(sched))}],
     settings:{warnDays:5,cycleMode:true,currentPhase:"Hipertrofia 2026-Q2",currentPhaseType:"blast",refs:JSON.parse(JSON.stringify(DEFAULT_REFS)),refsRev:REFS_REV,waterTarget:4000,examDays:120,bioDays:30,bpDays:30,palRev:PAL_REV,heightCm:176,albumin:4.3,
@@ -2610,11 +2662,13 @@ function migrate(r){
   r.daily=r.daily||{};
   r.donations=r.donations||[];
   r.pressures=r.pressures||[];
-  r.training=r.training||{pattern:["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"],anchor:null,log:{}};
-  if(!r.training.pattern||!r.training.pattern.length)r.training.pattern=["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"];
+  r.training=r.training||{pattern:TRAIN_PATTERN_DEF.slice(),anchor:null,log:{}};
+  if(!r.training.pattern||!r.training.pattern.length)r.training.pattern=TRAIN_PATTERN_DEF.slice();
   {const _old=[JSON.stringify(["descanso","D","E","A","B"]),JSON.stringify(["descanso","D","E","A","B","descanso","D","C","E","A","descanso","D","B","C","E","descanso","D","A","B","C"]),JSON.stringify(["descanso","D","A","B","descanso","D","C","E"])];
-   if(_old.includes(JSON.stringify(r.training.pattern)))r.training.pattern=["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"];}
+   if(_old.includes(JSON.stringify(r.training.pattern)))r.training.pattern=TRAIN_PATTERN_OLD.slice();}
   r.training.log=r.training.log||{};
+  // C4 (v6.40): o ciclo padrão antigo vira A→B→C→plantão, ancorado no último treino A registrado (confira com ◀ ▶)
+  if(JSON.stringify(r.training.pattern)===JSON.stringify(TRAIN_PATTERN_OLD)){r.training.pattern=TRAIN_PATTERN_DEF.slice();const la=lastLetterDay(r.training.log,"A");if(la)r.training.anchor=la;}
   r.diet=r.diet||{log:{}};r.diet.log=r.diet.log||{};
   r.glp1=r.glp1||[];r.glp1sym=r.glp1sym||[];
   r.glp1Drugs=(r.glp1Drugs&&r.glp1Drugs.length)?r.glp1Drugs:DEFAULT_GLP1.map(d=>({...d}));
@@ -5889,10 +5943,10 @@ function initFotos(){
 // ============================================================
 function diffDays(aStr,bStr){return Math.round((+new Date(aStr+"T12:00:00")-+new Date(bStr+"T12:00:00"))/864e5);}
 function mod(n,m){return ((n%m)+m)%m;}
-function isRest(x){return (x||"").toLowerCase().slice(0,4)==="desc";}
+function isRest(x){return (x||"").toLowerCase().slice(0,4)==="desc"||isPlantao(x);} // plantão = dia sem treino (C4)
 function isRegen(x){return (x||"").toLowerCase().slice(0,4)==="rege";}
-function segLabel(x){return isRest(x)?"Desc":isRegen(x)?"Reg":x;}
-function trainPattern(){return (db.training&&db.training.pattern&&db.training.pattern.length)?db.training.pattern:["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"];}
+function segLabel(x){return isPlantao(x)?"Plant.":isRest(x)?"Desc":isRegen(x)?"Reg":x;}
+function trainPattern(){return (db.training&&db.training.pattern&&db.training.pattern.length)?db.training.pattern:TRAIN_PATTERN_DEF;}
 function trainAnchor(){if(!db.training.anchor){db.training.anchor=todayInput();save();}return db.training.anchor;}
 function rawPlan(dateStr){const p=trainPattern();return p[mod(diffDays(dateStr,trainAnchor()),p.length)];}
 function fichaOrder(){const seen=[];trainPattern().forEach(x=>{if(!isRest(x)&&!isRegen(x)&&!seen.includes(x))seen.push(x);});return seen;}
@@ -5937,7 +5991,7 @@ function ptToggleBtn(k){
   const on=e?!!e.personal:ptPending;
   const b=document.createElement("button");b.className="tribtn"+(on?" on-good":"");b.style.cssText="flex:0 0 auto;max-width:160px";
   b.textContent=(on?"✓ ":"")+"Com personal";b.title="Conta como aula do plano do personal";
-  b.onclick=()=>{const e2=trainEntry(k);if(e2){e2.personal=!e2.personal;save();toast(e2.personal?"Aula com personal ✓":"Aula desmarcada");}else ptPending=!ptPending;refreshTD();};
+  b.onclick=()=>{const e2=trainEntry(k);if(e2){e2.personal=!e2.personal;delete e2.src;delete e2.sid;save();toast(e2.personal?"Aula com personal ✓":"Aula desmarcada");}else ptPending=!ptPending;refreshTD();};
   return b;
 }
 function renderPersonal(){
@@ -5993,17 +6047,17 @@ function renderTrainingCard(){
   if(!$("#trainRing"))return;
   const date=diaDate||todayInput();const p=trainPattern();const len=p.length;
   const idx=mod(diffDays(date,trainAnchor()),len);const planned=plannedFor(date);
-  if($("#trainPlanLbl")){const eHdr=trainEntry(date);$("#trainPlanLbl").textContent=eHdr?("✓ "+(eHdr.type==="rest"?"descanso":(isRegen(eHdr.letter)?"regenerativo":eHdr.letter))):fmtD(date+"T12:00:00");}
+  if($("#trainPlanLbl")){const eHdr=trainEntry(date);$("#trainPlanLbl").textContent=eHdr?("✓ "+(eHdr.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):(isRegen(eHdr.letter)?"regenerativo":eHdr.letter))):fmtD(date+"T12:00:00");}
   const ring=$("#trainRing");ring.innerHTML="";
   const cycleStart=new Date(date+"T12:00:00");cycleStart.setDate(cycleStart.getDate()-idx);
   for(let i=0;i<len;i++){const d=addDays(cycleStart,+i);const k=dkey(d);const pl=plannedFor(k);
     const e=trainEntry(k);const done=e&&((isRest(pl)&&e.type==="rest")||(!isRest(pl)&&e.type==="train"));
     const isToday=k===date;const cls=isRest(pl)?"rest":isRegen(pl)?"regen":"train";
     const seg=document.createElement("div");seg.className="tseg "+cls+(isToday?" today":"")+(done?" done":"");
-    seg.textContent=isRest(pl)?"Desc":isRegen(pl)?"Reg":((e&&e.type==="train"&&e.letter&&!isRegen(e.letter))?e.letter:pl);ring.appendChild(seg);}
+    seg.textContent=isPlantao(pl)?"Plant.":isRest(pl)?"Desc":isRegen(pl)?"Reg":((e&&e.type==="train"&&e.letter&&!isRegen(e.letter))?e.letter:pl);ring.appendChild(seg);}
   const e=trainEntry(date);
-  let h='<div style="font-size:13px">Previsto hoje: <b>'+(isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
-  if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?"descanso ✓":(isRegen(e.letter)?"regenerativo ✓":"treino "+esc(e.letter||"")+" ✓"))+(e.personal?" · com personal":"")+'</span>';
+  let h='<div style="font-size:13px">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
+  if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":"treino "+esc(e.letter||"")+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker</span>':"");
   h+='</div>';
   const nw=nextWorkout(date);const nf=nextFicha(date);
   if(nw)h+='<div class="muted" style="font-size:11px;margin-top:4px">Próximo dia de treino: <b>'+(isRegen(nw.letter)?"Regenerativo":esc(nw.letter))+'</b> em '+fmtD(nw.date+"T12:00:00")+'</div>';
@@ -6113,8 +6167,8 @@ function renderRitual(){
   setText("ritualStreak","🔥 "+streakOf(x=>trainEntry(x)&&dietEntry(x))+"d");
   const box=$("#ritualBox");box.innerHTML="";
   const r1=document.createElement("div");r1.style.cssText="display:flex;gap:8px";
-  if(te){const s=document.createElement("span");s.className="tribtn on-good";s.style.flex="1";s.textContent="Treino: "+(te.type==="rest"?"descanso ✓":(te.letter||"")+" ✓");r1.appendChild(s);}
-  else{const b=document.createElement("button");b.className="btn";b.style.flex="1";b.textContent=isRest(pl)?"Descansar hoje ✓":isRegen(pl)?"Fiz o regenerativo ✓":"Treinei "+pl;b.onclick=()=>{isRest(pl)?logRest(k):logTrain(isRegen(pl)?"Reg":pl,k);};r1.appendChild(b);}
+  if(te){const s=document.createElement("span");s.className="tribtn on-good";s.style.flex="1";s.textContent="Treino: "+(te.type==="rest"?(isPlantao(pl)?"plantão ✓":"descanso ✓"):(te.letter||"")+" ✓");r1.appendChild(s);}
+  else{const b=document.createElement("button");b.className="btn";b.style.flex="1";b.textContent=isPlantao(pl)?"Plantão hoje ✓":isRest(pl)?"Descansar hoje ✓":isRegen(pl)?"Fiz o regenerativo ✓":"Treinei "+pl;b.onclick=()=>{isRest(pl)?logRest(k):logTrain(isRegen(pl)?"Reg":pl,k);};r1.appendChild(b);}
   if(!isRest(pl)||te){const pt=ptToggleBtn(k);if(pt)r1.appendChild(pt);}
   box.appendChild(r1);
   const r2=document.createElement("div");r2.style.cssText="display:flex;gap:8px;margin-top:8px";
@@ -6307,7 +6361,7 @@ const EXPORT_FIELDS={
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
   daily:"Diário por dia 'YYYY-MM-DD': {water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (relógio), supps {id do item do cronograma: true}}.",
-  training:"Treino: pattern (sequência do ciclo), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal)}}.",
+  training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
   diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}}}.",
   drugs:"Cadastro de EAA e ancilares: {name, hl meia-vida em dias, type 'inj'|'oral', color, anc (ancilar), doseTarget mg, cadence dias, stoppedAt (encerrada)}.",
   glp1Drugs:"Cadastro de GLP-1: {name, hl, color, doseTarget, cadence, stoppedAt}.",

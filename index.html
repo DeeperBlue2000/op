@@ -31,17 +31,20 @@
   --amber:#F0B44C; --amber-soft:#F5C56E; --txt:#ECEFF3; --muted:#A3ABB6;
   --act:#6FA8FF; --act-soft:#9CC3FF; --on-act:#0B1526; --act-bg:rgba(111,168,255,.14);   /* v6.20: ação (azul) separada de atenção (âmbar) */
   --green:#3FC28A; --red:#F07A6A; --blue:#4F8DEF; --violet:#C267BF; --pink:#E07BB0;
-  --r:16px; --r-sm:11px;
+  --r:16px; --r-sm:11px; --r-in:7px; --r-xs:3px; --r-pill:999px;   /* v6.42 (F4.2): card · controle · controle dentro de trilho · marca/célula · pílula */
+  /* v6.41 (F4.1): escala de tipo — legenda · rótulo · secundário · texto/campo · número de KPI · número de destaque */
+  --fs-1:11px; --fs-2:12px; --fs-3:13px; --fs-4:15px; --fs-5:18px; --fs-6:32px;
+  --focus:0 0 0 2px var(--bg),0 0 0 4px var(--act);   /* F4.6: anel de foco */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg);color:var(--txt);
-  font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:1.45;
+  font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-4);line-height:1.45;
   padding-bottom:64px;
   background-image:radial-gradient(circle at 18% -10%,rgba(111,168,255,.05),transparent 42%);font-variant-numeric:tabular-nums;
 }
-.num::placeholder{font-size:13px}
+.num::placeholder{font-size:var(--fs-3)}
 .num,.mono{font-family:'IBM Plex Mono',monospace}
 header{
   position:sticky;top:0;z-index:20;background:rgba(18,20,23,.92);backdrop-filter:blur(10px);
@@ -49,9 +52,9 @@ header{
   transition:transform .28s ease;will-change:transform;
 }
 header.hide{transform:translateY(-101%)}
-header h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+header h1{font-size:var(--fs-4);margin:0;font-weight:700;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
 header h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--act)}
-header .sub{font-size:11px;color:var(--muted);margin-top:1px;font-family:'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+header .sub{font-size:var(--fs-1);color:var(--muted);margin-top:1px;font-family:'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
 header .sub .sync-dot{width:7px;height:7px;border-radius:50%;flex:none}
 header .sub[data-state="sync"] .sync-dot{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.3}}
@@ -60,10 +63,10 @@ main{padding:16px;max-width:760px;margin:0 auto}
 .view.active{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px;position:relative}
-.card h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--txt);margin:0 0 13px;font-weight:600;font-family:'IBM Plex Sans',system-ui,sans-serif}
-.card h2 .hint{float:right;color:var(--muted);font-size:11px;text-transform:none;letter-spacing:0;font-weight:400}
-label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight:500}
-input,select,textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--txt);border-radius:var(--r-sm);padding:12px;font-size:15px;font-family:inherit;outline:none}
+.card h2{font-size:var(--fs-4);color:var(--txt);margin:0 0 13px;font-weight:600;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.card h2 .hint{float:right;color:var(--muted);font-size:var(--fs-1);text-transform:none;letter-spacing:0;font-weight:400}
+label{display:block;font-size:var(--fs-2);color:var(--muted);margin:0 0 5px;font-weight:500}
+input,select,textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--txt);border-radius:var(--r-sm);padding:12px;font-size:var(--fs-4);font-family:inherit;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--act)}
 input[type=checkbox]{width:auto}
 .field{margin-bottom:13px}
@@ -75,13 +78,13 @@ input[type=checkbox]{width:auto}
 .lab-in{display:flex;min-width:0}
 .lab-in input{flex:1;min-width:0;border-radius:0 var(--r-sm) var(--r-sm) 0}
 .lab-in input:not(:last-child){border-radius:0}
-.qbtn{flex:none;width:44px;background:var(--panel-2);border:1px solid var(--line);border-right:none;border-radius:var(--r-sm) 0 0 var(--r-sm);color:var(--muted);font:600 15px 'IBM Plex Sans',system-ui,sans-serif}
+.qbtn{flex:none;width:44px;background:var(--panel-2);border:1px solid var(--line);border-right:none;border-radius:var(--r-sm) 0 0 var(--r-sm);color:var(--muted);font:600 var(--fs-4) 'IBM Plex Sans',system-ui,sans-serif}
 .qbtn.on{color:var(--act);background:rgba(111,168,255,.12)}
-.usel{flex:none;width:96px;border-left:none;border-radius:0 var(--r-sm) var(--r-sm) 0;padding:12px 8px;font-size:13px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.usel{flex:none;width:96px;border-left:none;border-radius:0 var(--r-sm) var(--r-sm) 0;padding:12px 8px;font-size:var(--fs-3);font-family:'IBM Plex Sans',system-ui,sans-serif}
 .ref-row{display:flex;gap:8px;align-items:center;margin-bottom:7px}
-.ref-row span{flex:1;font-size:12px;min-width:0}
+.ref-row span{flex:1;font-size:var(--fs-2);min-width:0}
 .ref-row input{width:84px;padding:7px}
-.repair .rp-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--line);font-size:12px;color:var(--txt);cursor:pointer}
+.repair .rp-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--line);font-size:var(--fs-2);color:var(--txt);cursor:pointer}
 .repair .rp-row input{width:20px;height:20px;flex:none}
 .repair .rp-row span{flex:1;min-width:0}
 .repair .qbtn{width:44px;height:44px;border:1px solid var(--line);border-radius:var(--r-sm)}
@@ -89,60 +92,70 @@ input[type=checkbox]{width:auto}
 .lab-imp{display:flex;align-items:center;gap:8px;margin:0 0 12px}
 .lab-imp .btn-ghost{flex:1;min-height:44px}
 .laudo{margin:0 0 12px}
-.laudo .li-h,.laudo .li-c{font-size:12px;color:var(--txt)}
+.laudo .li-h,.laudo .li-c{font-size:var(--fs-2);color:var(--txt)}
 .laudo .li-c{margin:10px 0 2px}
-.laudo .li-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--line);font-size:12px;color:var(--txt);cursor:pointer}
+.laudo .li-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--line);font-size:var(--fs-2);color:var(--txt);cursor:pointer}
 .laudo .li-row input{width:20px;height:20px;flex:none}
 .laudo .li-m{flex:1;min-width:0}
-.laudo .li-st{flex:none;max-width:40%;font-size:11px;color:var(--muted);text-align:right}
+.laudo .li-st{flex:none;max-width:40%;font-size:var(--fs-1);color:var(--muted);text-align:right}
 .laudo .li-st.dif{color:var(--amber)}
-.laudo .li-o{display:block;font-size:11px;color:var(--muted)}
+.laudo .li-o{display:block;font-size:var(--fs-1);color:var(--muted)}
 .laudo details{margin-top:4px}
-.laudo summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--txt);font:500 12px 'IBM Plex Sans',sans-serif}
-.laudo .li-list{font-size:11px;color:var(--muted);line-height:1.6;padding-bottom:4px}
+.laudo summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--txt);font:500 var(--fs-2) 'IBM Plex Sans',sans-serif}
+.laudo .li-list{font-size:var(--fs-1);color:var(--muted);line-height:1.6;padding-bottom:4px}
 /* M1 (v5.40): grupos do formulário, "em acompanhamento" (bullet) e catálogo */
 .lab-grp{border-top:1px solid var(--line)}
-.lab-grp>summary{padding:12px 0;font-size:13px;color:var(--txt);font-family:inherit;font-weight:600}
-.lab-grp>summary .lab-grp-n{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.lab-grp>summary{padding:12px 0;font-size:var(--fs-3);color:var(--txt);font-family:inherit;font-weight:600}
+.lab-grp>summary .lab-grp-n{font-weight:400;color:var(--muted);font-size:var(--fs-2);margin-left:6px}
 .lab-grp .lab-more{width:100%;margin:0 0 12px}
 .flag-tg{color:var(--amber)}
 .trk{padding:10px 0;border-bottom:1px solid var(--line)}
-.trk .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}
+.trk .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:var(--fs-3)}
 .trk .top b{font-weight:600;min-width:0}
+.trk.c{padding:0}
+.trk.c>summary{list-style:none;min-height:48px;align-items:center;cursor:pointer;padding:4px 0}
+.trk.c>summary::-webkit-details-marker{display:none}
+.trk.c>summary{color:var(--txt);font-size:var(--fs-3);font-family:inherit}
+.trk.c>summary::before{content:none}
+.trk.c>summary b{flex:1}
+.trk.c>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px 12px;flex:none}
+.trk.c[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
+.trk.c[open]{padding-bottom:10px}
+.trk-due{margin-left:8px;font:500 var(--fs-1) 'IBM Plex Sans',system-ui,sans-serif;color:var(--amber)}
 .trk .val{font-family:'IBM Plex Mono',monospace;font-weight:600;white-space:nowrap}
-.trk .sub{font-size:11px;color:var(--muted);margin-top:4px;font-family:'IBM Plex Sans',system-ui,sans-serif}
-.bullet{position:relative;height:12px;background:var(--panel-2);border-radius:6px;margin-top:7px}
-.bullet .rf{position:absolute;top:0;bottom:0;background:rgba(63,194,138,.18);border-radius:6px}
-.bullet .tg{position:absolute;top:-2px;bottom:-2px;border:1.5px solid var(--txt);border-radius:6px}
+.trk .sub{font-size:var(--fs-1);color:var(--muted);margin-top:4px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.bullet{position:relative;height:12px;background:var(--panel-2);border-radius:var(--r-pill);margin-top:7px}
+.bullet .rf{position:absolute;top:0;bottom:0;background:rgba(63,194,138,.18);border-radius:var(--r-pill)}
+.bullet .tg{position:absolute;top:-2px;bottom:-2px;border:1.5px solid var(--txt);border-radius:var(--r-pill)}
 .bullet .pv{position:absolute;top:1px;bottom:1px;width:2px;background:var(--muted)}
 .bullet .cv{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid var(--panel)}
-.cat-row{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:13px}
+.cat-row{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:var(--fs-3)}
 .cat-row input[type=checkbox]{width:20px;height:20px;flex:none}
 .cat-row .nm{flex:1;min-width:0;cursor:pointer}
-.cat-row .nm small{display:block;color:var(--muted);font-size:11px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.cat-row .nm small{display:block;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Sans',system-ui,sans-serif}
 .cat-edit{padding:4px 0 12px}
 /* K1 (v5.40): sessão MRPA */
 .mrpa-start{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
 .mrpa-start .btn-amber{min-height:46px}
-.mrpa-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:8px}
-.mrpa-grid{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:11px;margin-bottom:10px}
+.mrpa-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-3);margin-bottom:8px}
+.mrpa-grid{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:var(--fs-1);margin-bottom:10px}
 .mrpa-grid th,.mrpa-grid td{padding:5px 2px;text-align:center;border:1px solid var(--line)}
 .mrpa-grid th{color:var(--muted);font-weight:500}
 .mrpa-grid th.cur{color:var(--act)}
 .mrpa-grid td.ok{color:var(--green)}.mrpa-grid td.part{color:var(--amber)}.mrpa-grid td.miss{color:var(--red)}.mrpa-grid td.desc{color:var(--muted)}
-.mrpa-per{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px}
+.mrpa-per{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:var(--fs-2)}
 .row-actions .bp-in{max-width:74px}
 /* M3 (v5.40): resumo para consulta (tela e impressão) */
 .cs-top{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
-.cs-top b{font-size:15px}.cs-top span{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
-.cs-h{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 0 6px;font-family:'IBM Plex Sans',system-ui,sans-serif}
-.cs-page ul,.cs-page ol{margin:0;padding-left:18px;font-size:13px}
+.cs-top b{font-size:var(--fs-4)}.cs-top span{font-size:var(--fs-1);color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.cs-h{font-size:var(--fs-3);font-weight:600;color:var(--muted);margin:16px 0 6px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.cs-page ul,.cs-page ol{margin:0;padding-left:18px;font-size:var(--fs-3)}
 .cs-page li{margin:3px 0}
-.cs-tab{width:100%;border-collapse:collapse;font-size:12px}
-.cs-tab th{text-align:left;color:var(--muted);font-weight:500;font-size:11px;padding:4px 4px;border-bottom:1px solid var(--line)}
+.cs-tab{width:100%;border-collapse:collapse;font-size:var(--fs-2)}
+.cs-tab th{text-align:left;color:var(--muted);font-weight:500;font-size:var(--fs-1);padding:4px 4px;border-bottom:1px solid var(--line)}
 .cs-tab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
-.cs-tab .muted{font-size:11px}
-.cs-foot{font-size:11px;color:var(--muted);margin-top:16px}
+.cs-tab .muted{font-size:var(--fs-1)}
+.cs-foot{font-size:var(--fs-1);color:var(--muted);margin-top:16px}
 @media print{
   body{background:#fff!important;background-image:none!important;color:#111!important;padding:0!important}
   header,#nav,.toast,.no-print,.help,.chart-nav,.chart-zoom,.chart-win,.view:not(#v-consulta){display:none!important}
@@ -153,10 +166,10 @@ input[type=checkbox]{width:auto}
 }
 /* N1/N2 (v5.40): linha do dia */
 .prot-big{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.prot-big b{font:600 30px 'IBM Plex Mono',monospace;color:var(--txt);line-height:1}
-.prot-big span{font-size:12px;color:var(--muted)}
+.prot-big b{font:600 var(--fs-6) 'IBM Plex Mono',monospace;color:var(--txt);line-height:1}
+.prot-big span{font-size:var(--fs-2);color:var(--muted)}
 .ln-row{display:grid;grid-template-columns:44px 14px minmax(0,1fr);column-gap:8px;padding-bottom:10px}
-.ln-time{font:600 12px 'IBM Plex Mono',monospace;color:var(--muted);padding-top:1px}
+.ln-time{font:600 var(--fs-2) 'IBM Plex Mono',monospace;color:var(--muted);padding-top:1px}
 .ln-dot{position:relative;display:flex;justify-content:center}
 .ln-dot::before{content:"";position:absolute;top:0;bottom:-10px;width:2px;background:var(--line)}
 .ln-row:last-child .ln-dot::before{bottom:0}
@@ -165,164 +178,211 @@ input[type=checkbox]{width:auto}
 .ln-row.now .ln-dot i{border-color:var(--act);box-shadow:0 0 0 3px rgba(111,168,255,.25)}
 .ln-row.late .ln-dot i{border-color:var(--amber)}
 .ln-body{min-width:0}
-.ln-title{font-size:13px;font-weight:600;margin-bottom:7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ln-title{font-size:var(--fs-3);font-weight:600;margin-bottom:7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .ln-row.done .ln-title{color:var(--green)}
 .ln-row.late .ln-title{color:var(--amber)}
+.ln-row.fut .ln-body>*:not(.ln-title){display:none} /* F4.7: futuro recolhido */
+.ln-title[role=button]{cursor:pointer;min-height:44px;margin-bottom:0}
+.ln-row.fut .ln-title{color:var(--muted);font-weight:500}
 .ln-row.done .supp-blk:not(.closed) .supp-item{display:flex}
 .ln-meal{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 .ln-meal .chip-btn{min-height:44px}
-.ln-g{font:600 13px 'IBM Plex Sans',system-ui,sans-serif;margin-right:4px}
+.ln-g{font:600 var(--fs-3) 'IBM Plex Sans',system-ui,sans-serif;margin-right:4px}
 .ln-g.ok{color:var(--green)}.ln-g.low{color:var(--amber)}
 .ln-in{width:76px;padding:9px;min-height:44px}
 .ln-both{width:100%;margin:2px 0 8px}
-.ln-warn{margin:0 0 8px;font-size:11px}
-.mp-row{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 58px;gap:6px;align-items:center;margin-bottom:6px;font-size:12px}
-.mp-row input{padding:8px;font-size:13px}
-.mp-rule{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0}
+.ln-warn{margin:0 0 8px;font-size:var(--fs-1)}
+.mp-row{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 58px;gap:6px;align-items:center;margin-bottom:6px;font-size:var(--fs-2)}
+.mp-row input{padding:8px;font-size:var(--fs-3)}
+.mp-rule{display:flex;align-items:center;gap:8px;font-size:var(--fs-2);padding:4px 0}
 .mp-rule span{flex:1;min-width:0}
 .mp-add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px 44px;gap:6px;margin-top:6px}
-.mp-add select,.mp-add input{padding:8px;font-size:12px}
+.mp-add select,.mp-add input{padding:8px;font-size:var(--fs-2)}
 /* M4 (v5.40): tolerância do GLP-1 em 1 toque */
 .row-actions.tol{flex-wrap:wrap;justify-content:flex-start}
 .row-actions.tol .chip-btn{min-height:44px}
-.tol-app{flex-basis:100%;display:flex;align-items:center;gap:6px;font-size:12px}
+.tol-app{flex-basis:100%;display:flex;align-items:center;gap:6px;font-size:var(--fs-2)}
 .tol-app .tribtn{flex:1;max-width:48px;min-height:44px;padding:6px 0}
 /* M2 (v5.40): número da mudança (o mesmo das linhas dos gráficos) */
-.chg-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--txt);color:var(--bg);font:600 11px 'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center}
+.chg-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--txt);color:var(--bg);font:600 var(--fs-1) 'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center}
 input[type=time],input[type=date],input[type=datetime-local]{min-width:0}
-button{font-family:inherit;cursor:pointer;border:none}
-.btn{background:var(--act);color:var(--on-act);font-weight:600;padding:14px;border-radius:var(--r-sm);font-size:15px;width:100%}
+button{font-family:inherit;font-size:var(--fs-3);cursor:pointer;border:none}
+/* F4.6: foco visível no teclado e movimento reduzido */
+:focus-visible{outline:none;box-shadow:var(--focus)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:none}
+summary:focus-visible,a:focus-visible{border-radius:var(--r-in)}
+/* F4.6: área de toque ≥ 44 px em campos e botões compactos (editores de Dados, segmentos, ângulos) */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,.seg button,.angbtn,.btn-amber,.site-btn,.chip-btn{min-height:44px}
+@media (max-width:370px){main .kpi .box{padding-left:5px;padding-right:5px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.btn{background:var(--act);color:var(--on-act);font-weight:600;padding:14px;border-radius:var(--r-sm);font-size:var(--fs-4);width:100%}
 .btn:active{transform:scale(.985)}
 .btn-ghost{background:var(--panel-2);color:var(--txt);border:1px solid var(--line)}
-.btn-sm{padding:9px 12px;font-size:13px;width:auto;min-height:44px}
+.btn-sm{padding:9px 12px;font-size:var(--fs-3);width:auto;min-height:44px}
 .btn-amber{background:var(--act);color:var(--on-act);font-weight:600;border-radius:var(--r-sm);padding:9px 12px}
 .site-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
-.site-btn{min-height:44px;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:7px 9px;font-size:11.5px;color:var(--txt);text-align:left;font-weight:500;transition:.12s;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.site-btn{min-height:44px;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:7px 9px;font-size:var(--fs-2);color:var(--txt);text-align:left;font-weight:500;transition:.12s;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .site-btn.sel{border-color:var(--act);background:rgba(111,168,255,.12);color:var(--act-soft)}
 .site-btn .snm{display:flex;align-items:center;gap:4px;line-height:1.15}
-.site-btn .star{color:var(--green);font-size:11px}
-.site-btn small{color:var(--muted);font-size:11px;font-family:'IBM Plex Sans',system-ui,sans-serif;white-space:nowrap;margin:0}
+.site-btn .star{color:var(--green);font-size:var(--fs-1)}
+.site-btn small{color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Sans',system-ui,sans-serif;white-space:nowrap;margin:0}
 .site-btn.sel small{color:var(--act)}
 .bodymap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%}
-.bm-zone{display:flex;flex-direction:row;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;min-width:0}
-.bm-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:600;font-size:11px;color:#111;flex-shrink:0}
+.bm-zone{display:flex;flex-direction:row;align-items:center;gap:10px;background:var(--panel-2);border-radius:var(--r-sm);padding:10px 12px;min-width:0}
+.bm-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:600;font-size:var(--fs-1);color:#111;flex-shrink:0}
 .bm-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.bm-zone .lbl{font-size:12.5px;text-align:left;line-height:1.2;color:var(--txt);font-weight:500;word-break:normal;overflow-wrap:normal}
-.bm-zone .days{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
+.bm-zone .lbl{font-size:var(--fs-3);text-align:left;line-height:1.2;color:var(--txt);font-weight:500;word-break:normal;overflow-wrap:normal}
+.bm-zone .days{font-family:'IBM Plex Mono',monospace;font-size:var(--fs-1);color:var(--muted)}
+/* F4.4 (v6.45): faixa do ciclo */
+.cyc{margin:0 0 14px}
+.cyc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:var(--fs-2);color:var(--muted);margin-bottom:4px}
+.cyc-top b{color:var(--txt);font:600 var(--fs-4) 'IBM Plex Mono',monospace}
+.cyc-leg{display:flex;gap:10px;font-size:var(--fs-1)}
+.cyc-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px;background:var(--muted)}
+.cyc-leg i.plan{background:none;border:2px solid var(--muted)}
+.cyc-row{display:grid;grid-template-columns:74px minmax(0,1fr);column-gap:6px;align-items:center;min-height:44px;width:100%;padding:0;margin:0;background:none;border:0;border-top:1px solid var(--line);color:var(--txt);text-align:left;font:inherit;border-radius:0}
+.cyc-row.cyc-head{min-height:0;border-top:0;padding-bottom:2px}
+button.cyc-row{cursor:pointer}
+.cyc-name{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.cyc-name b{font-size:var(--fs-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cyc-name small{font-size:var(--fs-1);color:var(--muted)}
+.cyc-row.act .cyc-name b{color:var(--act)}
+.cyc-row.st-late .cyc-name small{color:var(--red)}
+.cyc-row.st-due .cyc-name small{color:var(--amber)}
+.cyc-row.st-done .cyc-name small{color:var(--green)}
+.cyc-cells{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));align-self:stretch;align-items:center}
+.cyc-head .cyc-cells span{text-align:center;font:500 var(--fs-1) 'IBM Plex Mono',monospace;color:var(--muted);padding:2px 0}
+.cyc-head .cyc-cells span.now{color:var(--act);font-weight:600;background:var(--act-bg);border-radius:var(--r-xs) var(--r-xs) 0 0}
+.cyc-cells i{position:relative;display:block;height:100%;min-height:43px}
+.cyc-cells i.t{background:var(--act-bg)}
+.cyc-cells i::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%}
+.cyc-cells i.done::after{background:var(--c)}
+.cyc-cells i.plan::after{border:2px solid var(--c);opacity:.8}
+.cyc-cells i.due::after{width:12px;height:12px;margin:-6px 0 0 -6px;border:2.5px solid var(--amber)}
+.cyc-cells i.late::after{width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--red)}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:7px}
 .kpi.k3{display:flex;gap:7px;width:100%}
 .kpi.k3>.box{flex:1 1 0;width:0;min-width:0;box-sizing:border-box}
-.kpi .box{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 7px;text-align:center;min-width:0}
-.kpi .box .v{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:18px;color:var(--txt);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi .box .k{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.25}
+.kpi .box.nd .v{font-family:inherit;font-weight:500;font-size:var(--fs-3);color:var(--muted);line-height:1.4}
+.kpi .box{background:var(--panel-2);border-radius:var(--r-sm);padding:9px 7px;text-align:center;min-width:0}
+.kpi .box .v{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:var(--fs-5);color:var(--txt);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .box .k{font-size:var(--fs-1);color:var(--muted);margin-top:3px;line-height:1.25}
 .note.ok{border-color:rgba(63,194,138,.4)}
-.ftile{position:relative;border-radius:10px;background:#15171a;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ftile{position:relative;border-radius:var(--r-sm);background:#15171a;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ftile img{width:100%;height:100%;object-fit:cover;display:block}
 .ftile .ph{opacity:.7}
-.fcap{text-align:center;font-size:11px;color:var(--muted);margin-top:5px}
-.fdchip{position:absolute;bottom:5px;left:5px;background:rgba(15,16,18,.82);color:#e8e6e3;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:11px;padding:3px 6px;border-radius:5px}
-.fdel{position:absolute;top:4px;right:4px;background:rgba(15,16,18,.78);color:#F07A6A;border:none;width:22px;height:22px;border-radius:6px;font-size:14px;line-height:1;cursor:pointer}
+.fcap{text-align:center;font-size:var(--fs-1);color:var(--muted);margin-top:5px}
+.fdchip{position:absolute;bottom:5px;left:5px;background:rgba(15,16,18,.82);color:#e8e6e3;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-1);padding:3px 6px;border-radius:var(--r-in)}
+.fdel{position:absolute;top:4px;right:4px;background:rgba(15,16,18,.78);color:#F07A6A;border:none;width:22px;height:22px;border-radius:var(--r-in);font-size:var(--fs-3);line-height:1;cursor:pointer}
 .fdel::after{content:"";position:absolute;inset:-11px}
-.angbtn{flex:1;background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:7px 0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer}
+.angbtn{flex:1;background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:7px 0;border-radius:var(--r-sm);font-size:var(--fs-2);font-weight:600;cursor:pointer}
 .angbtn.on{background:var(--act);border-color:var(--act);color:var(--on-act)}
-.tseg{flex:1;max-width:56px;text-align:center;padding:8px 0;border-radius:8px;border:1.5px solid var(--line);background:var(--panel-2);font-size:13px;font-weight:700;color:var(--muted)}
+.tseg{flex:1;max-width:56px;text-align:center;padding:8px 0;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--panel-2);font-size:var(--fs-3);font-weight:700;color:var(--muted)}
 .tseg.train{color:#cfd3da}
 .tseg.rest{color:#4F8DEF}
 .tseg.regen{color:#C267BF}
 .tseg.today{outline:2px solid var(--act);outline-offset:1px}
 .tseg.done{background:rgba(63,194,138,.16);border-color:var(--green);color:var(--green)}
-.tribtn{flex:1;min-height:44px;padding:9px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel-2);font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;text-align:center}
+.tribtn{flex:1;min-height:44px;padding:9px 6px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--panel-2);font-size:var(--fs-2);font-weight:600;color:var(--muted);cursor:pointer;text-align:center}
 .tribtn.on-good{background:rgba(63,194,138,.16);border-color:var(--green);color:var(--green)}
 .tribtn.on-warn{background:rgba(240,180,76,.16);border-color:var(--amber);color:var(--amber-soft,#F5C56E)}
 .tribtn.on-bad{background:rgba(240,122,106,.16);border-color:var(--red);color:var(--red)}
-.legend{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--muted);margin-top:12px;flex-wrap:wrap;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.legend{display:flex;gap:14px;justify-content:center;font-size:var(--fs-1);color:var(--muted);margin-top:12px;flex-wrap:wrap;font-family:'IBM Plex Sans',system-ui,sans-serif}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .log-item{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .row-actions{flex-basis:100%;display:flex;justify-content:flex-end;gap:8px;margin-top:-2px}
-.row-actions button{min-height:44px;padding:7px 14px;font-size:12px}
+.row-actions button{min-height:44px;padding:7px 14px;font-size:var(--fs-2)}
 .row-actions.reg button{min-height:44px;padding:8px 18px}
-.row-actions .proto-div{flex:1;align-self:center;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:11.5px;color:var(--amber-soft);line-height:1.35}
-.pend-h{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:0 0 2px}
+.row-actions .proto-div{flex:1;align-self:center;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-2);color:var(--amber-soft);line-height:1.35}
+.pend-h{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-2);color:var(--muted);margin:0 0 2px}
 .log-item.pend .pend-act{flex:none}
-.log-item.pend .pend-act button{min-height:44px;padding:7px 14px;font-size:12px}
-.row-actions .pend-input{flex:1;max-width:140px;padding:8px 10px;font-size:15px;min-height:44px}
+.log-item.pend .pend-act button{min-height:44px;padding:7px 14px;font-size:var(--fs-2)}
+.row-actions .pend-input{flex:1;max-width:140px;padding:8px 10px;font-size:var(--fs-4);min-height:44px}
 .subnav{display:flex;gap:4px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
-.subnav button{flex:1;min-width:max-content;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font:600 12.5px 'IBM Plex Sans',sans-serif;padding:8px 12px;border-radius:20px;min-height:36px}
+.subnav button{flex:1;min-width:max-content;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font:600 var(--fs-3) 'IBM Plex Sans',sans-serif;padding:8px 12px;border-radius:var(--r-pill);min-height:36px}
 .subnav button.on{background:var(--act);border-color:var(--act);color:var(--on-act)}
 #v-bio[data-sec] .card[data-sec]{display:none}
 #v-bio[data-sec="corpo"] .card[data-sec="corpo"],#v-bio[data-sec="exames"] .card[data-sec="exames"],#v-bio[data-sec="cardio"] .card[data-sec="cardio"],#v-bio[data-sec="subjetivo"] .card[data-sec="subjetivo"]{display:block}
-.phase-tag{float:right;clear:right;font-size:11px;text-transform:none;letter-spacing:0;color:var(--act-soft);background:rgba(111,168,255,.13);border-radius:20px;padding:1px 8px;margin-top:4px;font-weight:500}
+.phase-tag{float:right;clear:right;font-size:var(--fs-1);text-transform:none;letter-spacing:0;color:var(--act-soft);background:rgba(111,168,255,.13);border-radius:var(--r-pill);padding:1px 8px;margin-top:4px;font-weight:500}
 .daybar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:6px;background:var(--bg);padding:8px 0 10px;margin:-6px 0 8px;transition:top .28s ease}
 header:not(.hide)~main .daybar{top:var(--hdrH,48px)}
-.daybar>button{background:var(--panel-2);border:1px solid var(--line);color:var(--txt);border-radius:var(--r-sm);min-width:44px;height:44px;font-size:14px}
+.daybar>button{background:var(--panel-2);border:1px solid var(--line);color:var(--txt);border-radius:var(--r-sm);min-width:44px;height:44px;font-size:var(--fs-3)}
 .daybar>button:disabled{opacity:.35}
-.daybar-mid{flex:1;position:relative;height:44px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600}
+.daybar-mid{flex:1;position:relative;height:44px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);font-family:'IBM Plex Mono',monospace;font-size:var(--fs-3);font-weight:600}
 .daybar-mid input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.daybar-today{font-size:12px!important;padding:0 10px}
+.daybar-today{font-size:var(--fs-2)!important;padding:0 10px}
 .water-custom{display:flex;gap:6px}
-.water-custom input{min-width:0;padding:9px 10px;font-size:14px}
-.water-custom button{flex:none;width:44px!important;font-size:18px;padding:0}
+.water-custom input{min-width:0;padding:9px 10px;font-size:var(--fs-3)}
+.water-custom button{flex:none;width:44px!important;font-size:var(--fs-5);padding:0}
 .supp-blk.closed .supp-item,.supp-blk.closed .supp-note{display:none}
 .supp-blk .supp-head{cursor:pointer}
 .supp-blk.ok .supp-head b{color:var(--green)}
 .supp-blk.late .supp-head b{color:var(--amber)}
-.supp-now{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:11px;color:var(--on-act);background:var(--act);border-radius:20px;padding:1px 7px;margin-left:6px}
+.supp-now{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-1);color:var(--on-act);background:var(--act);border-radius:var(--r-pill);padding:1px 7px;margin-left:6px}
 .tribtn.next-meal{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
 .card.editing{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
-.edit-bar{clear:both;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(111,168,255,.1);border:1px solid var(--act);border-radius:var(--r-sm);padding:6px 6px 6px 10px;margin:-4px 0 12px;font-size:12.5px;color:var(--act-soft)}
+.edit-bar{clear:both;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(111,168,255,.1);border:1px solid var(--act);border-radius:var(--r-sm);padding:6px 6px 6px 10px;margin:-4px 0 12px;font-size:var(--fs-3);color:var(--act-soft)}
 .tap-edit{cursor:pointer}
 tr.tap-edit:active,.tap-edit:active{opacity:.7}
 .log-item:last-child{border-bottom:none}
-.log-swatch{width:9px;height:34px;border-radius:4px;flex-shrink:0}
+.log-swatch{width:9px;height:34px;border-radius:var(--r-xs);flex-shrink:0}
 .log-main{flex:1;min-width:0}
-.log-main .t{font-weight:600;font-size:14px}
-.log-main .s{font-size:11.5px;color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-top:1px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere} /* até 2 linhas: mostra a observação */
-.log-dose{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--txt);font-size:14px;white-space:nowrap;text-align:right}
-.del{background:none;color:var(--muted);font-size:18px;padding:4px 8px;line-height:1;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.log-main .t{font-weight:600;font-size:var(--fs-3)}
+.log-main .s{font-size:var(--fs-2);color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-top:1px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere} /* até 2 linhas: mostra a observação */
+.log-dose{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--txt);font-size:var(--fs-3);white-space:nowrap;text-align:right}
+.del{background:none;color:var(--muted);font-size:var(--fs-5);padding:4px 8px;line-height:1;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .del:active{color:var(--red)}
-.empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 0;font-style:italic}
+.empty{color:var(--muted);font-size:var(--fs-3);text-align:center;padding:22px 0;font-style:italic}
 .chart-wrap{position:relative;height:240px}
 .chart-wrap.tall{height:280px}
-.chart-nav{display:none;position:relative;height:20px;padding:7px 0;margin-top:4px;cursor:pointer;touch-action:none;background:linear-gradient(var(--panel-2),var(--panel-2)) content-box;border-radius:3px}
+.chart-wrap.is-empty{height:auto;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--panel-2);border-radius:var(--r-sm);padding:18px 14px}
+.chart-wrap.is-empty canvas{display:none}
+.chart-empty{display:contents}
+.chart-empty p{margin:0;color:var(--muted);font-size:var(--fs-3);max-width:32ch}
+.chart-zoom:has(+ .chart-wrap.is-empty),.chart-wrap.is-empty+.chart-nav,.chart-wrap.is-empty+.chart-nav+.chart-win{display:none}
+.chart-nav{display:none;position:relative;height:20px;padding:7px 0;margin-top:4px;cursor:pointer;touch-action:none;background:linear-gradient(var(--panel-2),var(--panel-2)) content-box;border-radius:var(--r-xs)}
 .chart-nav.on{display:block}
-.chart-nav i{position:absolute;top:7px;bottom:7px;min-width:14px;background:var(--act);opacity:.6;border-radius:3px}
+.chart-nav i{position:absolute;top:7px;bottom:7px;min-width:14px;background:var(--act);opacity:.6;border-radius:var(--r-xs)}
 .chart-zoom{display:flex;gap:4px;margin:0 0 4px}
 .chart-zoom[hidden],.chart-win[hidden],.kpi[hidden],.log-item[hidden]{display:none}
 #donKind button,#ironMk button{min-height:44px}
-.chart-zoom button{flex:1;min-height:44px;padding:0 4px;background:none;border:1px solid transparent;border-radius:8px;color:var(--muted);font:600 12px 'IBM Plex Sans',system-ui,sans-serif}
+.chart-zoom button{flex:1;min-height:44px;padding:0 4px;background:none;border:1px solid transparent;border-radius:var(--r-in);color:var(--muted);font:600 var(--fs-2) 'IBM Plex Sans',system-ui,sans-serif}
 .chart-zoom button.on{border-color:var(--act);color:var(--act-soft);background:rgba(111,168,255,.1)}
-.chart-win{font:11px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:2px;padding-right:24px}
+.chart-win{font:var(--fs-1) 'IBM Plex Mono',monospace;color:var(--muted);margin-top:2px;padding-right:24px}
 .seg{display:flex;gap:6px;margin-bottom:13px;background:var(--panel-2);padding:4px;border-radius:var(--r-sm)}
-.seg button{flex:1;background:none;color:var(--muted);padding:8px;border-radius:7px;font-size:12.5px;font-weight:500}
+.seg button{flex:1;background:none;color:var(--muted);padding:8px;border-radius:var(--r-in);font-size:var(--fs-3);font-weight:500}
 .seg button.on{background:var(--act);color:var(--on-act)}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-3)}
 #labTable,.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r-sm)}
 #labTable table,.scrollx table{white-space:nowrap;min-width:100%}
 th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line)}
-th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.5px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+th{color:var(--muted);font-weight:500;font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.5px;font-family:'IBM Plex Sans',system-ui,sans-serif}
 td.num{font-family:'IBM Plex Mono',monospace}
 .flag-hi{color:var(--red)}
 .flag-ok{color:var(--green)}
 .scale{display:flex;gap:7px}
-.scale button{flex:1;background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:13px 0;border-radius:var(--r-sm);font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:600;font-size:16px}
+.scale button{flex:1;background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:13px 0;border-radius:var(--r-sm);font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:600;font-size:var(--fs-4)}
 .scale button.on{border-color:var(--act);background:rgba(111,168,255,.14);color:var(--act-soft)}
 .scale-row{margin-bottom:14px}
-.scale-row .cap{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.scale-row .cap{display:flex;justify-content:space-between;font-size:var(--fs-1);color:var(--muted);margin-top:5px;font-family:'IBM Plex Sans',system-ui,sans-serif}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(35,37,41,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom)) 4px}
-nav button{flex:1;background:none;color:var(--muted);padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;border-radius:10px}
+nav button{flex:1;background:none;color:var(--muted);padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:var(--fs-1);font-weight:500;border-radius:var(--r-sm)}
+.ico{width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.4em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.r{margin:0 0 0 .4em}
+.daybar>button .ico{margin:0}
 nav button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--act)}
-.toast{position:fixed;bottom:78px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:#0a2018;padding:11px 16px;border-radius:30px;font-weight:600;font-size:13.5px;opacity:0;pointer-events:none;transition:.3s;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px)}
+.toast{position:fixed;bottom:78px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:#0a2018;padding:11px 16px;border-radius:var(--r-pill);font-weight:600;font-size:var(--fs-3);opacity:0;pointer-events:none;transition:.3s;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px)}
 .toast button{flex:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
-.toast button{background:#0a2018;color:var(--green);padding:5px 12px;border-radius:20px;font-weight:600;font-size:12.5px}
-.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px;padding:10px;background:var(--panel-2);border-radius:var(--r-sm);border-left:2px solid var(--line)}
+.toast button{background:#0a2018;color:var(--green);padding:5px 12px;border-radius:var(--r-pill);font-weight:600;font-size:var(--fs-3)}
+.note{font-size:var(--fs-1);color:var(--muted);line-height:1.5;margin-top:10px;padding:10px;background:var(--panel-2);border-radius:var(--r-sm);border-left:2px solid var(--line)}
 .note.warn{border-left-color:var(--red);color:#f3c0c0}
 .note.ok{border-left-color:var(--green);color:#bfe9d6}
 /* Ícone de ajuda "?" + popup */
-.help{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:11px;font-weight:600;font-family:'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;vertical-align:middle;line-height:1;flex:0 0 auto;-webkit-tap-highlight-color:transparent;user-select:none}
+.help{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:var(--fs-1);font-weight:600;font-family:'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;vertical-align:middle;line-height:1;flex:0 0 auto;-webkit-tap-highlight-color:transparent;user-select:none}
 .help:hover,.help:active{border-color:var(--act);color:var(--act)}
 /* Q1 (v6.00): o "?" continua com 16 px, a área de toque tem 44 */
 .help{position:relative}.help::after{content:"";position:absolute;inset:-14px}
@@ -332,72 +392,74 @@ h2 .help{margin-left:6px}
 .card.has-help-corner{padding-bottom:34px}
 .help-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;opacity:0;pointer-events:none;transition:opacity .18s}
 .help-backdrop.on{opacity:1;pointer-events:auto}
-.help-pop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);width:min(440px,calc(100vw - 36px));max-height:70vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--act);border-radius:var(--r);padding:16px 18px;z-index:61;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:12.5px;line-height:1.6;color:var(--txt)}
+.help-pop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);width:min(440px,calc(100vw - 36px));max-height:70vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--act);border-radius:var(--r);padding:16px 18px;z-index:61;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:var(--fs-3);line-height:1.6;color:var(--txt)}
 .help-pop.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
 .help-pop b{color:var(--txt);font-weight:600}
-.help-pop .help-x{position:absolute;top:10px;right:12px;width:26px;height:26px;border-radius:50%;border:none;background:var(--panel-2);color:var(--muted);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.help-pop .help-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-bottom:8px;padding-right:28px}
+.help-pop .help-x{position:absolute;top:10px;right:12px;width:26px;height:26px;border-radius:50%;border:none;background:var(--panel-2);color:var(--muted);font-size:var(--fs-4);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.help-pop .help-title{font-size:var(--fs-3);font-weight:600;color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-bottom:8px;padding-right:28px}
 .note.ok{border-left-color:var(--green);color:#bfe9d6}
-.drug-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.drug-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:var(--fs-3)}
 .drug-row:last-child{border:none}
-.drug-row .sw{width:13px;height:13px;border-radius:4px;flex-shrink:0}
+.drug-row .sw{width:13px;height:13px;border-radius:var(--r-xs);flex-shrink:0}
 .drug-row .nm{flex:1;font-weight:500}
-.tag{font-size:11px;background:var(--panel-2);border:1px solid var(--line);padding:1px 6px;border-radius:20px;color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif}
-details summary{cursor:pointer;color:var(--act);font-size:12px;padding:8px 0;font-family:'IBM Plex Sans',system-ui,sans-serif;list-style:none;min-height:44px;display:flex;align-items:center}
+.tag{font-size:var(--fs-1);background:var(--panel-2);padding:1px 6px;border-radius:var(--r-pill);color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif}
+details summary{cursor:pointer;color:var(--act);font-size:var(--fs-2);padding:8px 0;font-family:'IBM Plex Sans',system-ui,sans-serif;list-style:none;min-height:44px;display:flex;align-items:center}
 details summary::-webkit-details-marker{display:none}
 details summary::before{content:'▸ '}
 details[open]>summary::before{content:'▾ '}
 .row-inline{display:flex;gap:9px;align-items:flex-end}
 .row-inline>div{flex:1}
 hr{border:none;border-top:1px solid var(--line);margin:14px 0}
-.muted{color:var(--muted);font-size:12px}
+.muted{color:var(--muted);font-size:var(--fs-2)}
 .wk{padding:10px 0;border-bottom:1px solid var(--line)}
 .wk:last-child{border:none}
-.wk .top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+.wk .top{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-3)}
 .wk .top b{font-weight:600}
-.wk .mg{font-family:'IBM Plex Mono',monospace;color:var(--txt);font-size:13px}
-.wk .bar{height:7px;background:var(--panel-2);border-radius:6px;margin-top:6px;overflow:hidden}
-.wk .bar i{display:block;height:100%;border-radius:6px}
-.wk .pct{font-size:11px;color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-top:3px}
-.drug-edit{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px;margin-bottom:9px}
+.wk .mg{font-family:'IBM Plex Mono',monospace;color:var(--txt);font-size:var(--fs-3)}
+.wk .bar{height:7px;background:var(--panel-2);border-radius:var(--r-pill);margin-top:6px;overflow:hidden}
+.wk .bar i{display:block;height:100%;border-radius:var(--r-pill)}
+.wk .pct{font-size:var(--fs-1);color:var(--muted);font-family:'IBM Plex Sans',system-ui,sans-serif;margin-top:3px}
+.drug-edit{background:var(--panel-2);border-radius:var(--r-sm);padding:11px;margin-bottom:9px}
 .drug-edit .head{display:flex;align-items:center;gap:8px;margin-bottom:9px}
-.drug-edit .head .sw{width:14px;height:14px;border-radius:4px}
-.drug-edit .head .nm{flex:1;font-weight:600;font-size:14px}
+.drug-edit .head .sw{width:14px;height:14px;border-radius:var(--r-xs)}
+.drug-edit .head .nm{flex:1;font-weight:600;font-size:var(--fs-3)}
 .mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
-.mini label{font-size:11px;margin-bottom:3px}
-.mini input,.mini select{padding:8px;font-size:13px}
-.ss-row td{font-size:12px}
+.mini label{font-size:var(--fs-1);margin-bottom:3px}
+.mini input,.mini select{padding:8px;font-size:var(--fs-3)}
+.ss-row td{font-size:var(--fs-2)}
 .ss-flu{font-weight:600}
 .phase-sel{margin-bottom:13px}
-.chip{display:inline-block;font-size:11px;background:var(--panel-2);color:var(--txt);padding:2px 9px;border-radius:20px;font-family:'IBM Plex Sans',system-ui,sans-serif;border:1px solid var(--line)}
-.supp-head{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:7px}
+.chip{display:inline-block;font-size:var(--fs-1);background:var(--panel-2);color:var(--txt);padding:2px 9px;border-radius:var(--r-pill);font-family:'IBM Plex Sans',system-ui,sans-serif}
+.supp-head{display:flex;align-items:center;gap:8px;font-size:var(--fs-3);margin-bottom:7px}
 .supp-head b{flex:1;font-weight:600}
-.supp-all{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-size:11px;padding:4px 9px;border-radius:20px;position:relative}
+.supp-all{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-size:var(--fs-1);padding:4px 9px;border-radius:var(--r-pill);position:relative}
 .supp-all::after{content:"";position:absolute;inset:-10px -2px}   /* Q1: área de toque de 44 px sem crescer o cabeçalho */
 /* Q1 (v6.00): campos do Diário com 44 px */
 #v-diario input:not([type=checkbox]),#v-diario select{min-height:44px}
-.supp-item{display:flex;align-items:center;gap:11px;padding:10px 11px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:6px;font-size:13.5px;cursor:pointer;transition:.12s;user-select:none}
-.supp-item .box{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;color:#0a2018;font-weight:700}
-.supp-item.done{border-color:rgba(63,194,138,.5);background:rgba(63,194,138,.09);color:var(--green)}
+.supp-item{display:flex;align-items:center;gap:11px;min-height:48px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:var(--fs-3);cursor:pointer;transition:.12s;user-select:none} /* F4.7: linha, não caixa */
+.supp-blk .supp-item:last-child{border-bottom:0}
+.supp-item .box{width:22px;height:22px;border-radius:var(--r-in);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-3);color:#0a2018;font-weight:700}
+.supp-item.done{color:var(--green)}
 .supp-item.done .box{background:var(--green);border-color:var(--green)}
-.supp-note{font-size:11px;color:var(--muted);font-style:italic;margin:-1px 0 8px;padding-left:2px}
-.supp-blk{margin-bottom:16px}
+.supp-note{font-size:var(--fs-1);color:var(--muted);font-style:italic;margin:-1px 0 8px;padding-left:2px}
+.supp-blk{margin-bottom:10px}
+.supp-blk.closed .supp-head{margin-bottom:0}
 .heat{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px;overflow-x:auto;padding-bottom:4px;justify-content:start}
-.heat .cell{width:13px;height:13px;border-radius:3px;background:#2A3038;cursor:pointer;transition:.1s}
+.heat .cell{width:13px;height:13px;border-radius:var(--r-xs);background:#2A3038;cursor:pointer;transition:.1s}
 .heat .cell:hover{outline:1.5px solid var(--act)}
 .heat .cell.future{visibility:hidden}
 .heat .cell.today{box-shadow:inset 0 0 0 2px var(--act)}
 .heat.heat-lg{grid-template-rows:repeat(7,19px);grid-auto-columns:19px;gap:3px} /* calendário tocável (Personal): alvo maior */
-.heat.heat-lg .cell{width:19px;height:19px;border-radius:4px}
+.heat.heat-lg .cell{width:19px;height:19px;border-radius:var(--r-xs)}
 .card.collapsible>h2.chead{cursor:pointer;display:flex;align-items:center;gap:8px}
-.chead .chev{margin-left:auto;color:var(--muted);font-size:11px;transition:transform .15s;flex:0 0 auto}
+.chead .chev{margin-left:auto;color:var(--muted);font-size:var(--fs-1);transition:transform .15s;flex:0 0 auto}
 .card.collapsible.collap>h2.chead .chev{transform:rotate(-90deg)}
 .card.collapsible.collap>:not(h2){display:none}
 /* Card de Metas: ao colapsar, mantém o resumo de alvos visível, oculta só o formulário */
 #cardGoals.collap>#goalProgress{display:block}
 #cardGoals.collap .goal-form{display:none}
 .delta-up{color:var(--red)}.delta-dn{color:var(--green)}.delta-flat{color:var(--muted)}
-.chip-btn{background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:8px 12px;border-radius:20px;font-size:12.5px;min-height:44px}
+.chip-btn{background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:8px 12px;border-radius:var(--r-pill);font-size:var(--fs-3);min-height:44px}
 .chip-btn.on{border-color:var(--act);background:rgba(111,168,255,.14);color:var(--act-soft)}
 </style>
 </head>
@@ -415,6 +477,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 <section class="view active" id="v-resumo">
   <div class="card" id="resumoCard">
     <h2>Hoje <span class="hint" id="resumoDate"></span></h2>
+    <div id="cycleStrip" class="cyc"></div>
     <div id="resumoDue"></div>
     <div class="kpi" id="resumoKpi" style="margin-top:6px"></div>
     <div id="resumoBp"></div>
@@ -427,10 +490,6 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2>Personal <span class="hint" id="ptHint"></span> <span class="help" data-note-id="helpPT" data-help-title="Aulas com o personal">?</span></h2>
     <div id="ptBox"></div>
     <template class="help-src" id="helpPT">Cada semana (seg–dom) fechada com menos aulas que o plano gera <b>crédito a repor</b>; semanas com aulas acima do plano (reposição) abatem o crédito. A semana atual só conta quando há aula extra. Marque <b>Com personal</b> ao registrar o treino (Diário ou "Fechar o dia"). Plano, data de início e saldo inicial em <b>Dados › Configurações › Personal</b>.</template>
-  </div>
-  <div class="card">
-    <h2>Próximas doses <span class="hint">EAA + GLP-1</span></h2>
-    <div id="resumoNext"></div>
   </div>
 </section>
 
@@ -484,7 +543,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2>Próxima dose</h2>
     <div id="dueEaa"></div>
     <div id="nextDoseBox"><div class="empty">Sem aplicações registradas.</div></div>
-    <button class="btn btn-ghost btn-sm" id="btnIcs" style="width:100%;margin-top:11px;display:none">📅 Exportar próximas doses (.ics)</button>
+    <button class="btn btn-ghost btn-sm" id="btnIcs" style="width:100%;margin-top:11px;display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Exportar próximas doses (.ics)</button>
   </div>
   <div class="card">
     <h2>Co-protocolo <span class="hint">ancilares no ciclo</span> <span class="help" data-note-id="helpCop" data-help-title="Co-protocolo">?</span></h2>
@@ -508,9 +567,9 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 <!-- ============ DIÁRIO ============ -->
 <section class="view" id="v-diario">
   <div class="daybar" id="dayBar">
-    <button type="button" id="dayPrev" aria-label="Dia anterior">◀</button>
+    <button type="button" id="dayPrev" aria-label="Dia anterior"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
     <div class="daybar-mid"><span id="diaChip"></span><input id="diaDate" type="date" aria-label="Escolher o dia do registro"></div>
-    <button type="button" id="dayNext" aria-label="Próximo dia">▶</button>
+    <button type="button" id="dayNext" aria-label="Próximo dia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
     <button type="button" id="dayToday" class="daybar-today">hoje</button>
   </div>
 
@@ -521,7 +580,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Deitou</label><input id="slpBed" type="time" style="padding:12px 8px"></div>
       <div class="field"><label>Acordou</label><input id="slpWake" type="time" style="padding:12px 8px"></div>
     </div>
-    <div class="muted" id="slpSug" style="font-size:11px;margin:-6px 0 10px"></div>
+    <div class="muted" id="slpSug" style="font-size:var(--fs-1);margin:-6px 0 10px"></div>
     <label>Qualidade</label>
     <div class="scale" id="slpQ"></div>
     <div class="scale-row"><div class="cap"><span>1 · péssimo</span><span>restaurador · 5</span></div></div>
@@ -530,7 +589,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>FC mín. (bpm)</label><input id="slpHrMin" type="text" inputmode="numeric" class="num" placeholder="relógio"></div>
       <div class="field"><label>HRV (ms)</label><input id="slpHrv" type="text" inputmode="numeric" class="num" placeholder="relógio"></div>
     </div>
-    <div class="muted" style="font-size:11px;margin:-6px 0 10px">Samsung Health › Sono › noite de hoje. Opcional.</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:-6px 0 10px">Samsung Health › Sono › noite de hoje. Opcional.</div>
     <button class="btn btn-ghost" id="slpSave">Salvar sono</button>
     <div class="note" id="slpAvg" style="display:none"></div>
   </div>
@@ -538,7 +597,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card">
     <h2>Água <span class="hint" id="waterPct"></span></h2>
     <div style="text-align:center;margin-bottom:12px">
-      <div class="num" style="font-size:30px;font-weight:600;color:var(--blue)" id="waterVal">0,0 L</div>
+      <div class="num" style="font-size:var(--fs-6);font-weight:600;color:var(--blue)" id="waterVal">0,0 L</div>
       <div class="muted" id="waterTgt">meta —</div>
     </div>
     <div class="bar" style="height:10px"><i id="waterBar" style="width:0%;background:var(--blue)"></i></div>
@@ -605,10 +664,10 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="card">
-    <h2>Próxima dose & titulação</h2>
+    <h2>Próxima dose e titulação</h2>
     <div id="dueGlp"></div>
     <div id="gNextBox"><div class="empty">Sem aplicações registradas.</div></div>
-    <button class="btn btn-ghost btn-sm" id="gIcs" style="width:100%;margin-top:11px;display:none">📅 Exportar próximas doses (.ics)</button>
+    <button class="btn btn-ghost btn-sm" id="gIcs" style="width:100%;margin-top:11px;display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Exportar próximas doses (.ics)</button>
   </div>
 
   <div class="card">
@@ -654,7 +713,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Meta (opcional)</label><input id="chGoal" placeholder="ex.: Hct &lt; 52"></div>
       <div class="field"><label>Coleta / revisão a partir de</label><input id="chReview" type="date"></div>
     </div>
-    <div class="muted" id="chRetestTxt" style="font-size:11px;margin:-6px 0 10px"></div>
+    <div class="muted" id="chRetestTxt" style="font-size:var(--fs-1);margin:-6px 0 10px"></div>
     <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;min-height:44px"><input type="checkbox" id="chPhaseOn" style="width:20px;height:20px"><label for="chPhaseOn" style="margin:0">Também muda a fase do protocolo</label></div>
     <div class="grid2" id="chPhaseBox" hidden>
       <div class="field"><label>Nova fase (nome)</label><input id="chPhaseName"></div>
@@ -695,7 +754,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <template class="help-src" id="help5">Superposição de decaimento exponencial (½-vida editável). Índice relativo, não ng/dL. Totais separados por via (injetável × oral) — não somados entre si. Tracejado = projeção 14d sem novas doses.</template>
   </div>
   <div class="card" data-phase-aware>
-    <h2>Dose & nível estimado <span class="hint">índice mg-eq</span></h2>
+    <h2>Dose e nível estimado <span class="hint">índice mg-eq</span></h2>
     <div class="chart-wrap tall"><canvas id="chGlpLevel"></canvas></div>
   </div>
   <div class="card">
@@ -727,7 +786,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <template class="help-src" id="help9">E2 (pg/mL) e Prolactina (ng/mL) sobre a carga androgênica total. Triângulos = timing de doses de inibidor de aromatase (AI). Inspeção visual — não infere causalidade.</template>
   </div>
   <div class="card" data-phase-aware>
-    <h2>Resultado & tolerância <span class="help" data-note-id="help4" data-help-title="Resultado & tolerância">?</span></h2>
+    <h2>Resultado e tolerância <span class="help" data-note-id="help4" data-help-title="Resultado & tolerância">?</span></h2>
     <div class="chart-wrap tall"><canvas id="chGlpResult"></canvas></div>
     <template class="help-src" id="help4">Peso (da aba Saúde) sobre apetite e náusea, na mesma linha do tempo — relaciona resposta e tolerância à titulação.</template>
   </div>
@@ -741,30 +800,30 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div id="appAdhNudge" style="margin-top:8px"></div>
   </div>
   <div class="card">
-    <h2>Consistência — treino <span class="hint" id="trainStreak"></span></h2>
+    <h2>Consistência do treino <span class="hint" id="trainStreak"></span></h2>
     <div class="kpi k3" id="trainScoreKpi"></div>
-    <div class="muted" style="font-size:11px;margin:8px 0 6px">Plano × realizado — últimas ~12 semanas (descanso no plano conta como acerto)</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:8px 0 6px">Plano × realizado — últimas ~12 semanas (descanso no plano conta como acerto)</div>
     <div class="heat" id="trainHeat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem reg.</span><span><i style="background:#3FC28A"></i>treino no plano</span><span><i style="background:#4F8DEF"></i>descanso no plano</span><span><i style="background:#F0B44C"></i>fora do plano</span></div>
   </div>
   <div class="card">
-    <h2>Adesão — dieta <span class="hint" id="dietStreak"></span></h2>
+    <h2>Adesão à dieta <span class="hint" id="dietStreak"></span></h2>
     <div class="kpi k3" id="dietScoreKpi"></div>
-    <div class="muted" style="font-size:11px;margin:8px 0 6px">Últimas ~12 semanas</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:8px 0 6px">Últimas ~12 semanas</div>
     <div class="heat" id="dietHeat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem reg.</span><span><i style="background:#8C2F25"></i>fora</span><span><i style="background:#F0B44C"></i>parcial</span><span><i style="background:#3FC28A"></i>no plano</span></div>
   </div>
   <div class="card">
     <h2>Proteína e pulsos <span class="hint" id="pulseStreak"></span></h2>
     <div class="kpi k3" id="pulseKpi"></div>
-    <div class="muted" style="font-size:11px;margin:8px 0 6px">Pulsos/dia — últimas ~12 semanas (frequência de gatilhos de mTOR)</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:8px 0 6px">Pulsos/dia — últimas ~12 semanas (frequência de gatilhos de mTOR)</div>
     <div class="heat" id="pulseHeat"></div>
     <div class="legend" id="pulseLegend"></div>
   </div>
   <div class="card">
-    <h2>Adesão — suplementos <span class="hint" id="adhStreak"></span></h2>
+    <h2>Adesão aos suplementos <span class="hint" id="adhStreak"></span></h2>
     <div class="kpi k3" id="adhKpi"></div>
-    <div class="muted" style="font-size:11px;margin:2px 0 6px">Últimas ~12 semanas (toque num dia para abri-lo)</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:2px 0 6px">Últimas ~12 semanas (toque num dia para abri-lo)</div>
     <div class="heat" id="heat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem registro</span><span><i style="background:#8C2F25"></i>baixa</span><span><i style="background:#F0B44C"></i>média</span><span><i style="background:#3FC28A"></i>alta</span></div>
     <details style="margin-top:12px"><summary>Aderência por item (30 dias)</summary>
@@ -777,7 +836,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <template class="help-src" id="help2">Barras = adesão média (treino + dieta) por semana; linha = peso médio da semana. Liga disciplina a resultado — leitura, não cobrança.</template>
   </div>
   <div class="card">
-    <h2>Tendência — sono & água <span class="hint">14 dias</span></h2>
+    <h2>Tendência de sono e água <span class="hint">14 dias</span></h2>
     <div class="chart-wrap"><canvas id="chDiary"></canvas></div>
   </div>
 </section>
@@ -794,7 +853,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card" data-sec="corpo">
     <h2>Biometria <span class="hint" id="bioDue"></span> <span class="help" data-note-id="helpBio" data-help-title="Biometria e InBody">?</span></h2>
     <!-- T9 (v6.10): arquivo control-bio da skill laudo-control → conferência em #bioImpBox antes de gravar -->
-    <div class="lab-imp"><button class="btn-ghost" id="btnBioImp">⬆ Importar InBody</button><span class="help" data-note-id="helpBioImp" data-help-title="Importar InBody">?</span></div>
+    <div class="lab-imp"><button class="btn-ghost" id="btnBioImp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar InBody</button><span class="help" data-note-id="helpBioImp" data-help-title="Importar InBody">?</span></div>
     <input type="file" id="fileBio" accept=".json,.txt,application/json,text/plain" style="display:none">
     <div id="bioImpBox"></div>
     <template class="help-src" id="helpBioImp">Importa o arquivo <b>bio_AAAA-MM-DD.json</b> (ou <b>bio_lote_…</b>), gerado no computador pelo Claude Code a partir dos PDFs do InBody (skill <b>laudo-control</b>: "importa estes laudos de bioimpedância para o Control"). Um arquivo pode trazer várias medições. Antes de gravar, cada data mostra o que é <b>novo</b> (vem marcado), o que é <b>diferente</b> do já gravado (só entra se você marcar "substituir") e o que já é igual.<br><br>O <b>histórico</b> que a folha imprime vem em números inteiros: só entram peso e MME, das datas sem laudo, marcados como arredondados — e ficam fora das contas de composição, que pedem o %GC. A conferência avisa quando o %GC × peso não bate com a gordura do laudo ou quando água + proteína + minerais + gordura não somam o peso. Tudo tem desfazer.</template>
@@ -822,7 +881,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
         <div class="field"><label>Perna D</label><input id="bSegRl" type="text" inputmode="decimal" class="num"></div>
         <div class="field"><label>Perna E</label><input id="bSegLl" type="text" inputmode="decimal" class="num"></div>
       </div>
-      <div style="display:flex;gap:10px;align-items:center"><button type="button" class="btn-ghost btn-sm" id="bSheetBtn" style="min-height:44px">📷 Foto da folha</button><span class="muted" id="bSheetLbl"></span><input type="file" id="bSheetFile" accept="image/*" capture="environment" hidden></div>
+      <div style="display:flex;gap:10px;align-items:center"><button type="button" class="btn-ghost btn-sm" id="bSheetBtn" style="min-height:44px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto da folha</button><span class="muted" id="bSheetLbl"></span><input type="file" id="bSheetFile" accept="image/*" capture="environment" hidden></div>
     </details>
     <div class="field"><label>Data</label><input id="bDate" type="date"></div>
     <button class="btn btn-ghost" id="bSave">Salvar biometria</button>
@@ -869,7 +928,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2>Painel laboratorial <span class="help" data-note-id="helpLab" data-help-title="Painel laboratorial">?</span></h2>
     <div id="labRepair"></div>
     <!-- T8 (v6.00): arquivo da skill laudo-control → conferência em #laudoBox antes de gravar -->
-    <div class="lab-imp"><button class="btn-ghost" id="btnLaudo">⬆ Importar laudo</button><span class="help" data-note-id="helpLaudo" data-help-title="Importar laudo">?</span></div>
+    <div class="lab-imp"><button class="btn-ghost" id="btnLaudo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar laudo</button><span class="help" data-note-id="helpLaudo" data-help-title="Importar laudo">?</span></div>
     <input type="file" id="fileLaudo" accept=".json,.txt,application/json,text/plain" style="display:none">
     <div id="laudoBox"></div>
     <template class="help-src" id="helpLaudo">Importa o arquivo <b>laudo_AAAA-MM-DD.json</b>, gerado no computador pelo Claude Code a partir do PDF do laboratório (skill <b>laudo-control</b>: "importa este laudo para o Control"). O arquivo traz o laudo como está impresso; o app converte as unidades, confere e mostra o que vai entrar <b>antes de gravar</b>:<br>• <b>novo</b> — o exame daquele dia ainda não tem o marcador (vem marcado);<br>• <b>diferente</b> — já há outro valor gravado (vem desmarcado: o gravado fica, salvo escolha sua);<br>• <b>igual</b> — nada muda (a faixa do laudo é gravada onde faltava).<br><br>O <b>histórico do laudo</b> (os "Anteriores" de cada exame) vem desmarcado e, quando marcado, só preenche o que falta. Valor com unidade sem conversão, número ilegível ou marcador fora do catálogo aparece em "Não importados". Tudo tem desfazer. O arquivo e o PDF têm dados de saúde: guarde só no aparelho.</template>
@@ -878,7 +937,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div id="labForm"></div>
     <details id="labRefBox">
       <summary>Referência do laudo (opcional)</summary>
-      <div class="muted" style="font-size:11px;margin:2px 0 8px">Já vem com a faixa padrão de cada marcador preenchido. Ajuste se o laudo trouxer outra: ela fica gravada neste exame.</div>
+      <div class="muted" style="font-size:var(--fs-1);margin:2px 0 8px">Já vem com a faixa padrão de cada marcador preenchido. Ajuste se o laudo trouxer outra: ela fica gravada neste exame.</div>
       <div id="labRefRows"></div>
     </details>
     <button class="btn btn-ghost" id="lSave" style="margin-top:8px">Salvar exame</button>
@@ -889,7 +948,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 
   <div class="card collapsible collap" data-sec="exames" id="cardCatalog">
     <h2 class="chead">Marcadores e metas <span class="hint">catálogo</span><span class="chev">▾</span></h2>
-    <div class="muted" style="font-size:11px;margin-bottom:8px">Marque o que acompanhar. Toque no nome para a meta pessoal (com a origem) e o reteste.</div>
+    <div class="muted" style="font-size:var(--fs-1);margin-bottom:8px">Marque o que acompanhar. Toque no nome para a meta pessoal (com a origem) e o reteste.</div>
     <div id="catList"></div>
     <details style="margin-top:10px"><summary>Adicionar marcador</summary>
       <div class="grid2" style="margin-top:8px">
@@ -910,7 +969,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="card" data-sec="exames">
-    <h2>Ferro & hematócrito <span class="hint">doações · sangrias</span> <span class="help" data-note-id="helpDon" data-help-title="Doações e sangrias">?</span></h2>
+    <h2>Ferro e hematócrito <span class="hint">doações · sangrias</span> <span class="help" data-note-id="helpDon" data-help-title="Doações e sangrias">?</span></h2>
     <div class="kpi k3" id="donKpi" hidden></div>
     <div id="donPhl"></div>
     <div id="ironStatus"></div>
@@ -943,7 +1002,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="kpi" id="bpKpi"></div>
     <div id="bpStatus"></div>
     <div id="mrpaBox" style="margin-top:12px"></div>
-    <div class="lab-imp" style="margin:12px 0 0"><button class="btn-ghost" id="btnPaImp">⬆ Importar medidor</button><span class="help" data-note-id="helpPaImp" data-help-title="Importar medidor">?</span></div>
+    <div class="lab-imp" style="margin:12px 0 0"><button class="btn-ghost" id="btnPaImp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar medidor</button><span class="help" data-note-id="helpPaImp" data-help-title="Importar medidor">?</span></div>
     <input type="file" id="filePa" accept=".json,.txt,application/json,text/plain" style="display:none">
     <div id="paImpBox" style="margin-top:10px"></div>
     <div class="grid3" style="margin-top:10px">
@@ -964,11 +1023,11 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="card" data-sec="cardio">
-    <h2>Sono — FC &amp; HRV <span class="hint" id="nsHint"></span> <span class="help" data-note-id="helpNS" data-help-title="FC e HRV no sono">?</span></h2>
+    <h2>FC e HRV no sono <span class="hint" id="nsHint"></span> <span class="help" data-note-id="helpNS" data-help-title="FC e HRV no sono">?</span></h2>
     <div class="kpi" id="nsKpi"></div>
     <div id="nsStatus"></div>
     <div class="chart-wrap" style="margin-top:12px"><canvas id="chNightHr"></canvas></div>
-    <div class="muted" style="font-size:11px;margin-top:8px">Registro no Diário › Sono (valores do Samsung Health).</div>
+    <div class="muted" style="font-size:var(--fs-1);margin-top:8px">Registro no Diário › Sono (valores do Samsung Health).</div>
     <template class="help-src" id="helpNS">Frequência cardíaca e variabilidade (HRV) medidas pelo relógio durante o sono — o momento mais estável do dia para ler o sistema nervoso autônomo. A <b>HRV não tem faixa universal</b>: varia muito entre pessoas, então o app compara a média dos últimos 7 dias com a <b>sua linha de base</b> (noites dos 60 dias anteriores; precisa de ≥ 14). HRV 7d abaixo da base − 1 desvio-padrão ou FC 7d acima da base + 1 DP = recuperação reduzida (treino pesado, álcool, doença, sono curto, estimulantes, mudança de dose). FC média no sono ≥ 70 bpm entra como sinal âmbar no painel de risco CV (≥ 80 vermelho). Use sempre o mesmo relógio e o mesmo número do app — trocar de aparelho muda a escala. Ferramenta de leitura — decisões com seu médico.</template>
   </div>
 
@@ -1060,13 +1119,13 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 <section class="view" id="v-data">
   <div class="card">
     <h2>Sincronização <span class="hint">multi-dispositivo</span></h2>
-    <div id="authState"><div class="muted" style="font-size:12px">Carregando…</div></div>
+    <div id="authState"><div class="muted" style="font-size:var(--fs-2)">Carregando…</div></div>
     <div class="note" style="margin-top:10px">Offline-first: salva localmente de imediato, sincroniza em background quando há rede. O mesmo login em qualquer navegador (desktop, iOS, Android) acessa os mesmos dados.</div>
     <button class="btn-ghost btn-sm" id="btnSyncNow" style="margin-top:10px;width:100%">↑ Sincronizar agora</button>
   </div>
 
   <div class="card">
-    <h2>Drogas & protocolo <span class="hint">tudo editável</span></h2>
+    <h2>Drogas e protocolo <span class="hint">tudo editável</span></h2>
     <details id="drugEditorWrap"><summary>Drogas cadastradas</summary>
       <div id="drugEditor" style="margin-top:9px"></div>
     </details>
@@ -1107,28 +1166,28 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Doação · máximo em 12 meses</label><input id="setDonMax" type="text" inputmode="numeric" class="num" value="4"></div>
       <div class="field wide"><label>Categoria de risco CV (definida pelo cardiologista)</label><select id="setCvRisk"><option value="">não definida</option><option value="baixo">baixo · LDL &lt; 115</option><option value="intermediario">intermediário · LDL &lt; 100</option><option value="alto">alto · LDL &lt; 70</option><option value="muitoAlto">muito alto · LDL &lt; 50</option><option value="extremo">extremo · LDL &lt; 40</option></select></div>
     </div>
-    <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+    <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:6px;min-height:44px">
       <input type="checkbox" id="setInbody" style="width:20px;height:20px">
       <label for="setInbody" style="margin:0">Peso só no InBody (sem balança em casa) — uma pendência só, pela biometria completa</label>
     </div>
     <details style="margin:8px 0"><summary>Ciclo de treino <span class="help" data-note-id="help15" data-help-title="Ciclo de treino" data-help-inline="1">?</span></summary>
       <div style="margin-top:9px">
         <div class="field"><label>Sequência do ciclo (vírgula; use "plantão", "descanso", "Regenerativo" ou a letra da ficha). Plantão e descanso são dias sem treino; as fichas rotacionam. Padrão: A, B, C, plantão.</label>
-          <textarea id="trPattern" rows="3" style="width:100%;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:10px;color:var(--txt);font-size:12px;font-family:'IBM Plex Mono',monospace;resize:vertical"></textarea></div>
+          <textarea id="trPattern" rows="3" style="width:100%;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:10px;color:var(--txt);font-size:var(--fs-2);font-family:'IBM Plex Mono',monospace;resize:vertical"></textarea></div>
         <button class="btn btn-ghost btn-sm" id="trSavePat" style="width:100%">Salvar sequência</button>
         <label style="margin-top:12px;display:block">Alinhar com hoje</label>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" id="trShiftL" style="flex:1">◀ Voltar ficha</button>
-          <button class="btn btn-ghost btn-sm" id="trShiftR" style="flex:1">Avançar ficha ▶</button>
+          <button class="btn btn-ghost btn-sm" id="trShiftL" style="flex:1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar ficha</button>
+          <button class="btn btn-ghost btn-sm" id="trShiftR" style="flex:1">Avançar ficha<svg class="ico r" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
         </div>
         <div id="trPreview" style="margin-top:12px"></div>
-        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use ◀ ▶ até o "hoje" do preview bater com o treino real (o plantão no dia do plantão). Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito. Com o Tracker conectado (mesmo e-mail), o treino salvo lá marca o dia aqui sozinho.</template>
+        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use "Voltar ficha" / "Avançar ficha" até o "hoje" do preview bater com o treino real (o plantão no dia do plantão). Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito. Com o Tracker conectado (mesmo e-mail), o treino salvo lá marca o dia aqui sozinho.</template>
       </div>
     </details>
     <details style="margin:8px 0"><summary>Personal</summary>
       <div style="margin-top:9px">
-        <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <input type="checkbox" id="ptEnabled" style="width:18px;height:18px">
+        <div class="field" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;min-height:44px">
+          <input type="checkbox" id="ptEnabled" style="width:20px;height:20px">
           <label for="ptEnabled" style="margin:0">Controlar aulas com o personal</label>
         </div>
         <div class="grid2">
@@ -1136,11 +1195,11 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
           <div class="field"><label>Início do plano (conta a partir da segunda)</label><input id="ptStart" type="date"></div>
           <div class="field"><label>Saldo inicial (aulas a repor no início)</label><input id="ptInitial" type="text" inputmode="numeric" class="num" step="1" placeholder="0"></div>
         </div>
-        <div class="muted" style="font-size:11px">Saldo inicial = aulas já acumuladas antes da data de início (negativo = aulas adiantadas).</div>
+        <div class="muted" style="font-size:var(--fs-1)">Saldo inicial = aulas já acumuladas antes da data de início (negativo = aulas adiantadas).</div>
       </div>
     </details>
     <details><summary>Faixas de referência (padrão para exames novos)</summary>
-      <div class="muted" style="font-size:11px;margin-top:6px">Cada exame grava a faixa do laudo no dia da coleta; mudar aqui não altera exames já salvos.</div>
+      <div class="muted" style="font-size:var(--fs-1);margin-top:6px">Cada exame grava a faixa do laudo no dia da coleta; mudar aqui não altera exames já salvos.</div>
       <div id="refEditor" style="margin-top:9px"></div>
     </details>
     <button class="btn btn-ghost btn-sm" id="saveSet" style="width:100%;margin-top:11px">Salvar configurações</button>
@@ -1153,13 +1212,13 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <input type="checkbox" id="expPhotos" style="width:20px;height:20px">
       <label for="expPhotos" style="margin:0">Incluir as fotos (progresso e folhas do InBody)</label>
     </div>
-    <div id="expInfo" class="muted" style="font-size:12px;margin:2px 0 4px"></div>
-    <div id="dbSize" class="muted" style="font-size:11px;margin:0 0 10px"></div>
+    <div id="expInfo" class="muted" style="font-size:var(--fs-2);margin:2px 0 4px"></div>
+    <div id="dbSize" class="muted" style="font-size:var(--fs-1);margin:0 0 10px"></div>
     <div class="grid2" id="expBtns">
-      <button class="btn btn-sm" id="btnExport" style="width:100%;min-height:44px">⬇ Exportar tudo</button>
-      <button class="btn btn-ghost btn-sm" id="btnShare" style="width:100%;min-height:44px">↗ Compartilhar</button>
+      <button class="btn btn-sm" id="btnExport" style="width:100%;min-height:44px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Exportar tudo</button>
+      <button class="btn btn-ghost btn-sm" id="btnShare" style="width:100%;min-height:44px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Compartilhar</button>
     </div>
-    <button class="btn btn-ghost btn-sm" id="btnImport" style="width:100%;min-height:44px;margin-top:8px">⬆ Importar pacote ou backup</button>
+    <button class="btn btn-ghost btn-sm" id="btnImport" style="width:100%;min-height:44px;margin-top:8px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar pacote ou backup</button>
     <input type="file" id="fileImport" accept=".json,.txt,application/json,text/plain" style="display:none">
     <template class="help-src" id="helpExp">
       <p><b>Exportar tudo</b> gera, com a data de hoje no nome:</p>
@@ -1174,11 +1233,11 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <details style="margin-top:8px"><summary>Snapshots automáticos</summary>
       <div id="snapList" style="margin-top:8px"></div>
     </details>
-    <div id="storageState" class="muted" style="font-size:12px;margin-top:8px"></div>
+    <div id="storageState" class="muted" style="font-size:var(--fs-2);margin-top:8px"></div>
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:11px;font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.40</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.45</div>
 </section>
 
 </main>
@@ -2042,6 +2101,20 @@ function lastLetterDay(log,letter){let best=null;for(const k in log||{}){const e
 // Sessões finalizadas do Tracker viram o registro de treino do dia em training.log, marcado src:"tracker" (sid = id da
 // sessão). Só mexe nos dias >= desde ("AAAA-MM-DD"). Registro feito à mão no Control nunca é sobrescrito; registro que
 // veio do Tracker acompanha a sessão (letra, personal) e sai se ela for excluída lá. Duas sessões no dia: vale a última.
+// F4.4 (v6.45): faixa do ciclo no Hoje — uma linha por droga ativa, de hoje−past a hoje+fut.
+// rows: [{name, cad (dias), dd (dias até a próxima, <0 = atrasada), doseKeys:["AAAA-MM-DD",...], ...extras}].
+// Célula: "done" (dose no dia) · "due" (vence hoje) · "late" (atrasada, marcada em hoje) · "plan" (prevista) · null.
+// Depois de hoje, a primeira prevista é dd (se > 0) ou uma cadência a partir de hoje, e segue de cad em cad.
+function cycleStrip(rows,today,past=7,fut=6){
+  const days=[];for(let i=-past;i<=fut;i++)days.push(addDaysKey(today,i));
+  return {days,today:past,rows:(rows||[]).map(r=>{
+    const set=new Set(r.doseKeys||[]),cells=days.map(k=>set.has(k)?"done":null),cad=+r.cad>0?+r.cad:0;
+    const doneToday=cells[past]==="done";
+    if(!doneToday&&r.dd!=null&&r.dd<=0)cells[past]=r.dd<0?"late":"due";
+    let x=r.dd!=null&&r.dd>0?r.dd:cad;
+    for(let g=0;x>0&&x<=fut&&g<60;g++){const i=past+Math.round(x);if(!cells[i])cells[i]="plan";if(!cad)break;x+=cad;}
+    return Object.assign({},r,{cells,state:doneToday?"done":r.dd==null?null:r.dd<0?"late":r.dd===0?"due":"ok"});})};
+}
 function trackerLogPatch(log,sessoes,desde){
   const out=Object.assign({},log||{}),dia={},ch={add:[],upd:[],del:[],manual:[]};
   for(const s of Array.isArray(sessoes)?sessoes:[]){
@@ -2084,7 +2157,7 @@ const fmtV=(v,d=2)=>v==null||v===""||isNaN(v)?"—":Number(v).toLocaleString("pt
 // HTML: escapa dado do usuário antes de interpolar em innerHTML (observações, nomes, notas).
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 // KPI: gera o markup padrão de box (valor + label).
-const kpiBox=(v,k,vs)=>`<div class="box"><div class="v"${vs?` style="${vs}"`:""}>${v}</div><div class="k">${k}</div></div>`;
+const kpiBox=(v,k,vs)=>(v==null||v===""||v==="—")?`<div class="box nd"><div class="v">sem dado</div><div class="k">${k}</div></div>`:`<div class="box"><div class="v"${vs?` style="${vs}"`:""}>${v}</div><div class="k">${k}</div></div>`; // F4.5: sem "—" sozinho
 const kpi3=(...boxes)=>boxes.map(b=>kpiBox(b[0],b[1],b[2])).join("");
 // Chart.js: opções de eixo recorrentes (baseOpts é avaliado no momento da chamada).
 const axisTitle=t=>({display:true,text:t,color:PAL.muted,font:{size:9}});
@@ -2117,13 +2190,15 @@ function tickLabel(t,winDays){
 function durParts(d){if(d<60)return [Math.max(1,Math.round(d)),Math.round(d)===1?"dia":"dias"];
   if(d<730){const m=Math.max(1,Math.round(d/30.44));return [m,m===1?"mês":"meses"];}return [fmtV(d/365.25,1),"anos"];}
 function winTxt(W,span){const a=durParts(W),b=durParts(span);return a[1]===b[1]||(a[1]==="mês"&&b[1]==="meses")?a[0]+" de "+b.join(" "):a.join(" ")+" de "+b.join(" ");}
+const REDUCED_MOTION=matchMedia("(prefers-reduced-motion: reduce)");
 function mkChart(id,cfg){
   const dates=cfg.panDates;delete cfg.panDates;
+  {const w=$("#"+id).parentElement;if(w.classList.contains("is-empty")){w.classList.remove("is-empty");const e=w.querySelector(".chart-empty");if(e)e.remove();}} // F4.5
   if(dates){const o=cfg.options=cfg.options||{};o.scales={...(o.scales||{})};o.scales.x={...(o.scales.x||{})}; // não vaza min/max no baseOpts compartilhado
     const tsx=dates.map(d=>+new Date(d)),full=tsx.length?(tsx[tsx.length-1]-tsx[0])/864e5:0;
     o.scales.x.ticks={...(o.scales.x.ticks||{}),callback:v=>tickLabel(tsx[v],chartPan[id]?chartPan[id].W:full)}; // Z3
     o.plugins={...(o.plugins||{}),changeMarks:{ts:tsx}};}  // M2: linhas das mudanças (changeMarks)
-  if(charts[id]){charts[id].destroy();cfg.options={...(cfg.options||{}),animation:false};} // re-render sem animação
+  if(charts[id]||REDUCED_MOTION.matches){if(charts[id])charts[id].destroy();cfg.options={...(cfg.options||{}),animation:false};} // re-render (ou movimento reduzido, F4.6) sem animação
   const ch=charts[id]=new Chart($("#"+id),cfg);
   setupPan(id,ch,dates);
   return ch;
@@ -2443,12 +2518,12 @@ function renderAuthState(){
   const el=$("#authState");if(!el)return;
   if(_sbUser){
     const st=syncState();
-    el.innerHTML=`<span style="color:${st.c};font-size:12px">● ${st.t} · ${esc(_sbUser.email)}</span>
-      <button class="btn-ghost btn-sm" id="btnSignOut" style="font-size:11px;padding:4px 10px">Sair</button>`;
+    el.innerHTML=`<span style="color:${st.c};font-size:var(--fs-2)">● ${st.t} · ${esc(_sbUser.email)}</span>
+      <button class="btn-ghost btn-sm" id="btnSignOut" style="font-size:var(--fs-1);padding:4px 10px">Sair</button>`;
     $("#btnSignOut").onclick=()=>{if(confirm("Sair da conta? O app continua funcionando offline."))sbSignOut();};
   }else{
     el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <input id="sbEmail" type="email" placeholder="seu@email.com" style="flex:1;min-width:160px;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;color:var(--txt);font-size:13px">
+      <input id="sbEmail" type="email" placeholder="seu@email.com" style="flex:1;min-width:160px;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;color:var(--txt);font-size:var(--fs-3)">
       <button class="btn-amber" id="btnMagicLink" style="white-space:nowrap">Enviar magic link</button>
     </div>
     <div class="note" style="margin-top:8px">Você receberá um link por email. Ao clicar, estará logado neste dispositivo automaticamente.</div>`;
@@ -2579,7 +2654,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.40";
+const APP_VERSION="6.45";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2946,7 +3021,7 @@ function renderNextFor(kind){
     if(dd<=0)due.push({k,dd});
     const txt=dd<0?`atrasada ${-dd}d`:dd===0?"hoje":`em ${dd}d`,col=dd<=0?PAL.red:dd<=1?PAL.amber:PAL.green;
     const row=document.createElement("div");row.className="log-item";
-    row.innerHTML=`<div class="log-swatch" style="background:${c}"></div><div class="log-main"><div class="t">${esc(k)}</div><div class="s">${K.sub(k,last,cad)}</div></div><div class="log-dose" style="color:${col}">${next.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}<br><span style="font-size:11px;font-weight:400">${txt}</span></div>`;
+    row.innerHTML=`<div class="log-swatch" style="background:${c}"></div><div class="log-main"><div class="t">${esc(k)}</div><div class="s">${K.sub(k,last,cad)}</div></div><div class="log-dose" style="color:${col}">${next.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}<br><span style="font-size:var(--fs-1);font-weight:400">${txt}</span></div>`;
     row.appendChild(doseActions(kind,k,dd<=0));
     box.appendChild(row);
   });
@@ -3056,7 +3131,7 @@ function renderMonthList(el,list,mkRow){
   const now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
   const isCur=i=>{const d=new Date(i.date);return d.getFullYear()===cy&&d.getMonth()===cm;};
   const cur=list.filter(isCur),older=list.filter(i=>!isCur(i));
-  if(!cur.length)el.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:8px">Nenhuma aplicação neste mês.</div>';
+  if(!cur.length)el.innerHTML='<div class="muted" style="font-size:var(--fs-2);margin-bottom:8px">Nenhuma aplicação neste mês.</div>';
   cur.forEach(i=>el.appendChild(mkRow(i)));
   if(older.length){
     const btn=document.createElement("button");btn.className="btn btn-ghost btn-sm";btn.style.cssText="width:100%;margin-top:10px";
@@ -3181,7 +3256,7 @@ function renderDueBanner(sel,due){
   const el=$(sel);if(!el)return;
   if(!due.length){el.innerHTML="";return;}
   const txt=due.map(x=>x.dd<0?`${esc(x.k)} (${-x.dd}d atrasada)`:esc(x.k)).join(" · ");
-  el.innerHTML=`<div class="note warn" style="margin-top:0;margin-bottom:12px">⚠ Dose esperada ainda não registrada: <b>${txt}</b></div>`;
+  el.innerHTML=`<div class="note warn" style="margin-top:0;margin-bottom:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>Dose esperada ainda não registrada: <b>${txt}</b></div>`;
 }
 // ICS export
 $("#btnIcs").onclick=()=>exportICS("eaa");
@@ -3284,7 +3359,7 @@ $("#slpSave").onclick=()=>{
 // suplementos
 // Suplementos pelo horário (F2.4): bloco atual aberto ("agora"), atrasados incompletos abertos em âmbar,
 // concluídos e futuros recolhidos. Tocar no cabeçalho abre/fecha (escolha manual vale até trocar de dia).
-let suppManual={},suppManualDay=null;
+let suppManual={},suppManualDay=null,lnOpen={}; // lnOpen (F4.7): horários futuros abertos à mão
 const blkMin=b=>{const [h,m]=String(b.time||"0:0").split(":").map(Number);return (h||0)*60+(m||0);};
 function currentBlockIdx(sched){const now=new Date(),hm=now.getHours()*60+now.getMinutes();let idx=0;sched.forEach((b,i)=>{if(blkMin(b)<=hm)idx=i;});return idx;}
 function blockState(blk,supps){
@@ -3344,7 +3419,7 @@ function blockCtl(b,supps,st,autoOpen,k){
   const open=suppManual[b.id]!=null?suppManual[b.id]:autoOpen;
   const c=document.createElement("div");c.className="supp-blk"+(open?"":" closed")+(st.complete?" ok":"");
   const items=b.items.map(it=>{const ck=!!supps[it.id];return `<label class="supp-item${ck?" done":""}" data-id="${it.id}"><span class="box">${ck?"✓":""}</span>${esc(it.name)}${it.optional?' <span class="tag" style="margin-left:6px">opcional</span>':""}</label>`;}).join("");
-  c.innerHTML=`<div class="supp-head" data-blk="${b.id}"><b>${st.complete?"✓ ":""}${esc(b.time)} · ${esc(b.name)}</b><span class="muted">${st.req?st.done+"/"+st.req:"opcional"}</span><button class="supp-all" data-blk="${b.id}">marcar tudo</button></div>${b.note?`<div class="supp-note">${esc(b.note)}</div>`:""}${items}`;
+  c.innerHTML=`<div class="supp-head" data-blk="${b.id}"><b>${st.complete?"✓ ":""}${esc(b.name)}</b><span class="muted">${st.req?st.done+"/"+st.req:"opcional"}</span><button class="supp-all" data-blk="${b.id}">marcar tudo</button></div>${b.note?`<div class="supp-note">${esc(b.note)}</div>`:""}${items}`;
   c.querySelectorAll(".supp-item").forEach(l=>l.onclick=()=>toggleSupp(l.dataset.id));
   c.querySelector(".supp-all").onclick=e=>{e.stopPropagation();markBlock(b.id,k);};
   c.querySelector(".supp-head").onclick=()=>{const o=c.classList.contains("closed");suppManual[b.id]=o;c.classList.toggle("closed",!o);};
@@ -3353,15 +3428,18 @@ function blockCtl(b,supps,st,autoOpen,k){
 function renderLinha(){
   const el=$("#linhaList");if(!el)return;
   const k=diaDate||todayInput(),isToday=k===todayInput(),supps=(db.daily[k]||{}).supps||{},prot=dayProt(k),pg=pulseG();
-  if(suppManualDay!==k){suppManual={};suppManualDay=k;}
+  if(suppManualDay!==k){suppManual={};lnOpen={};suppManualDay=k;}
   // N1: total do dia contra a meta em g/kg (definida com a nutricionista) e pulsos calculados.
   const pd=proteinDay(prot,pg),goal=proteinGoal(),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsN();
   $("#protBox").innerHTML=`<div class="prot-big"><b>${fmtV(pd.total,0)}</b><span>${goal.g?"/ "+goal.g+" g de proteína":"g de proteína"}</span></div>`+
     `<div class="bar" style="height:8px"><i style="width:${pct}%;background:${pct>=100?PAL.green:PAL.amber}"></i></div>`+
-    `<div class="muted" style="font-size:11px;margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+fmtN(db.settings.protein.perKg,1)+" g/kg × "+fmtN(goal.kg,1)+" kg"+(pd.total<goal.g?" · faltam "+fmtV(goal.g-pd.total,0)+" g":" · meta batida"):"meta em g/kg: registre o peso"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
+    `<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+fmtN(db.settings.protein.perKg,1)+" g/kg × "+fmtN(goal.kg,1)+" kg"+(pd.total<goal.g?" · faltam "+fmtV(goal.g-pd.total,0)+" g":" · meta batida"):"meta em g/kg: registre o peso"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
   // N2: linha de horários
   const rows=linhaRows(k),nowM=new Date().getHours()*60+new Date().getMinutes();
   let cur=-1;if(isToday)rows.forEach((r,i)=>{const t=hmMin(r.time);if(t!=null&&t<=nowM)cur=i;});
+  // F4.7 (v6.44): só um horário abre sozinho — o atual (ou o atrasado mais recente); outro dia: o primeiro pendente. O resto fica numa linha com a contagem.
+  const pend=i=>rows[i].blocks.some(b=>!blockState(b,supps).complete);
+  let openRow=-1;if(isToday){for(let i=cur;i>=0;i--)if(pend(i)){openRow=i;break;}}else openRow=rows.findIndex((r,i)=>pend(i));
   const conf=ruleConflicts(linhaTimes(k),db.settings.suppRules);
   let tot=0,dn=0;el.innerHTML="";
   rows.forEach((r,i)=>{
@@ -3373,7 +3451,7 @@ function renderLinha(){
     row.innerHTML=`<div class="ln-time">${esc(r.time||"—")}</div><div class="ln-dot"><i></i></div><div class="ln-body"><div class="ln-title">${done?"✓ ":""}${esc(title)}${now&&!done?'<span class="supp-now">agora</span>':""}</div></div>`;
     const body=row.querySelector(".ln-body");
     if(r.meal)body.appendChild(mealCtl(r.meal,k,prot));
-    r.blocks.forEach((b,j)=>body.appendChild(blockCtl(b,supps,bst[j],!bst[j].complete&&!future,k)));
+    r.blocks.forEach((b,j)=>body.appendChild(blockCtl(b,supps,bst[j],!bst[j].complete&&i===openRow,k)));
     if(r.meal&&r.blocks.length&&!mealDone&&!blkDone&&p.prot!=null){
       const b=document.createElement("button");b.className="btn btn-sm ln-both";b.textContent="Marcar os dois";
       b.onclick=()=>{const prevS={...supps},prevP=prot[r.meal]??null;setMealProt(r.meal,p.prot,k);
@@ -3387,6 +3465,8 @@ function renderLinha(){
     const cs=conf.filter(c=>ids.has(c.a));
     if(cs.length){const g=x=>Math.abs(x)>=60?fmtN(Math.abs(x)/60,Math.abs(x)%60?1:0)+" h":Math.abs(x)+" min";
       body.insertAdjacentHTML("beforeend",`<div class="note warn ln-warn">${esc(linhaName(cs[0].a))}: `+cs.map(c=>g(c.gap)+(c.gap<0?" depois de ":" antes de ")+esc(linhaName(c.b))).join(" e ")+` · regra: ≥ ${cs[0].h} h.</div>`);}
+    if(future&&!done){const t=row.querySelector(".ln-title");t.setAttribute("role","button");t.tabIndex=0;t.setAttribute("aria-expanded",!!lnOpen[r.key]);
+      if(!lnOpen[r.key])row.classList.add("fut");const tg=()=>{lnOpen[r.key]=!lnOpen[r.key];renderLinha();};t.onclick=tg;t.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tg();}};}
     el.appendChild(row);});
   setText("linhaHint",fmtV(pd.total,0)+(goal.g?"/"+goal.g:"")+" g · supl. "+(tot?Math.round(dn/tot*100):0)+"%");
   // status do dia (opcional): o déficit de proteína já aparece sozinho
@@ -3400,7 +3480,7 @@ function renderMealPlanEditor(){
     `<input data-id="${m.id}" data-f="time" type="time" value="${esc(m.time||"")}"><input data-id="${m.id}" data-f="prot" type="text" inputmode="numeric" class="num" value="${m.prot??""}" placeholder="g"></div>`).join("");
   el.innerHTML=`<div class="grid2"><div class="field"><label>Meta de proteína (g/kg)</label><input id="mpPerKg" type="text" inputmode="decimal" class="num" value="${pr.perKg??""}"></div>`+
     `<div class="field"><label>Pulso a partir de (g)</label><input id="mpPulse" type="text" inputmode="numeric" class="num" value="${pr.pulseG??""}"></div></div>`+
-    `<div class="muted" style="font-size:11px;margin-bottom:6px">Refeição · nome · horário · proteína padrão do plano (g). A meta e o limiar vêm da nutricionista.</div>${rows}`;
+    `<div class="muted" style="font-size:var(--fs-1);margin-bottom:6px">Refeição · nome · horário · proteína padrão do plano (g). A meta e o limiar vêm da nutricionista.</div>${rows}`;
   $("#mpPerKg").onchange=e=>{const v=parseFloat(e.target.value);pr.perKg=v>0&&v<5?v:pr.perKg;save();renderLinha();renderMealPlanEditor();};
   $("#mpPulse").onchange=e=>{const v=parseFloat(e.target.value);pr.pulseG=v>0&&v<100?v:pr.pulseG;save();renderLinha();renderMealPlanEditor();refreshViews(["habitos"]);};
   el.querySelectorAll(".mp-row input").forEach(i=>i.onchange=()=>{const m=db.settings.mealPlan.find(x=>x.id===i.dataset.id),f=i.dataset.f;if(!m)return;
@@ -3410,7 +3490,7 @@ function renderMealPlanEditor(){
 function renderRuleEditor(){
   const el=$("#ruleEditor");if(!el)return;const rules=db.settings.suppRules||[];
   const opts=[...(db.suppSchedule||[]).flatMap(b=>b.items.map(it=>[it.id,it.name])),...mealKeys(todayInput()).map(R=>[R,linhaName(R)])];
-  el.innerHTML=`<label style="margin-top:12px">Regras de distância</label>`+(rules.length?rules.map((r,i)=>`<div class="mp-rule"><span>${esc(linhaName(r.a))} longe de ${r.b.map(x=>esc(linhaName(x))).join(", ")} · ≥ ${r.h} h</span><button class="del" data-i="${i}" aria-label="Apagar regra">×</button></div>`).join(""):'<div class="muted" style="font-size:12px">Nenhuma regra.</div>')+
+  el.innerHTML=`<label style="margin-top:12px">Regras de distância</label>`+(rules.length?rules.map((r,i)=>`<div class="mp-rule"><span>${esc(linhaName(r.a))} longe de ${r.b.map(x=>esc(linhaName(x))).join(", ")} · ≥ ${r.h} h</span><button class="del" data-i="${i}" aria-label="Apagar regra">×</button></div>`).join(""):'<div class="muted" style="font-size:var(--fs-2)">Nenhuma regra.</div>')+
     `<div class="mp-add"><select id="ruleA">${opts.map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join("")}</select><select id="ruleB">${opts.map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join("")}</select>`+
     `<input id="ruleH" type="text" inputmode="decimal" class="num" value="2" aria-label="Horas"><button class="btn-ghost btn-sm" id="ruleAdd">+</button></div>`;
   el.querySelectorAll(".mp-rule .del").forEach(b=>b.onclick=()=>{const i=+b.dataset.i,r=rules[i];rules.splice(i,1);save();renderLinha();renderRuleEditor();
@@ -3432,8 +3512,8 @@ function renderSuppEditor(){
     const box=document.createElement("div");box.className="drug-edit";
     box.innerHTML=`<div class="head"><span class="nm">${esc(blk.time)} · ${esc(blk.name)}</span><button class="del" data-delblk="${bi}">×</button></div>`+
       `<div style="display:flex;gap:8px;margin:6px 0"><input type="time" data-btime="${bi}" value="${esc(blk.time||"")}" style="padding:7px;flex:1" aria-label="Horário do bloco"><select data-bmeal="${bi}" style="padding:7px;flex:1" aria-label="Junto com a refeição"><option value="">sem refeição</option>${mealKeys(todayInput()).map(R=>`<option value="${R}"${blk.meal===R?" selected":""}>junto com ${esc(linhaName(R))}</option>`).join("")}</select></div>`+
-      blk.items.map((it,ii)=>`<div style="display:flex;gap:8px;align-items:center;margin:5px 0"><input data-bi="${bi}" data-ii="${ii}" value="${esc(it.name)}" style="flex:1;padding:7px;font-size:13px"><button class="del" data-delitem="${bi}_${ii}">×</button></div>`).join("")+
-      `<div style="display:flex;gap:8px;margin-top:6px"><input id="ni_${bi}" placeholder="novo item" style="flex:1;padding:7px;font-size:13px"><button class="btn-ghost btn-sm" data-additem="${bi}">+ item</button></div>`;
+      blk.items.map((it,ii)=>`<div style="display:flex;gap:8px;align-items:center;margin:5px 0"><input data-bi="${bi}" data-ii="${ii}" value="${esc(it.name)}" style="flex:1;padding:7px;font-size:var(--fs-3)"><button class="del" data-delitem="${bi}_${ii}">×</button></div>`).join("")+
+      `<div style="display:flex;gap:8px;margin-top:6px"><input id="ni_${bi}" placeholder="novo item" style="flex:1;padding:7px;font-size:var(--fs-3)"><button class="btn-ghost btn-sm" data-additem="${bi}">+ item</button></div>`;
     el.appendChild(box);
   });
   el.querySelectorAll("[data-bi]").forEach(inp=>inp.onchange=()=>{db.suppSchedule[+inp.dataset.bi].items[+inp.dataset.ii].name=inp.value;suppTouched();save();renderSupps();});
@@ -3454,7 +3534,7 @@ $("#addBlock").onclick=()=>{
 };
 function renderDiaryChart(){
   const keys=Object.keys(db.daily||{}).filter(k=>db.daily[k]&&((db.daily[k].water||0)>0||db.daily[k].sleepH!=null)).sort().slice(-14);
-  if(!keys.length)return clearCanvas("chDiary","sem registros");
+  if(!keys.length)return clearCanvas("chDiary","Nenhum dia com sono ou água registrado.",goAct("Abrir o Diário","diario"));
   const labels=keys.map(k=>fmtD(k+"T12:00:00"));
   mkChart("chDiary",{data:{labels,datasets:[
     {type:"bar",label:"Água (L)",data:keys.map(k=>+( (db.daily[k].water||0)/1000).toFixed(2)),backgroundColor:"rgba(96,165,250,.55)",yAxisID:"y1",borderRadius:5},
@@ -3503,7 +3583,7 @@ function renderAdherence(){
   ie.innerHTML="";
   rows.forEach(r=>{const col=r.pct>=85?PAL.green:r.pct>=60?PAL.amber:PAL.red;
     const row=document.createElement("div");row.className="wk";
-    row.innerHTML=`<div class="top"><b style="font-size:12.5px">${esc(r.name)}</b><span class="mg">${r.pct}%</span></div><div class="bar"><i style="width:${r.pct}%;background:${col}"></i></div>`;
+    row.innerHTML=`<div class="top"><b style="font-size:var(--fs-3)">${esc(r.name)}</b><span class="mg">${r.pct}%</span></div><div class="bar"><i style="width:${r.pct}%;background:${col}"></i></div>`;
     ie.appendChild(row);});
 }
 
@@ -3521,9 +3601,9 @@ function renderLabTrend(){
   const ms=trendMarkers(),key=$("#trendMarker").value||(ms[0]||[])[0];
   const meta=ms.find(m=>m[0]===key)||["",key,""],due=labDueList()[0];
   setText("examDue",due?(due.dd<=0?"reteste vencido: "+due.name:"próximo reteste em "+due.dd+"d"):"");
-  if(!key){clearCanvas("chTrend","sem exames");$("#trendDelta").innerHTML='<span class="muted">Registre um exame.</span>';return;}
+  if(!key){clearCanvas("chTrend","Nenhum exame registrado ainda.");$("#trendDelta").innerHTML='<span class="muted">Registre um exame.</span>';return;}
   const ex=db.labs.filter(l=>l[key]!=null&&l[key]!=="").sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!ex.length){clearCanvas("chTrend","sem dados deste marcador");$("#trendDelta").innerHTML='<span class="muted">Registre exames com este marcador.</span>';return;}
+  if(!ex.length){clearCanvas("chTrend","Este marcador não aparece em nenhum exame registrado.");$("#trendDelta").innerHTML='<span class="muted">Registre exames com este marcador.</span>';return;}
   const labels=ex.map(l=>fmtD(l.date)),vals=ex.map(l=>+l[key]);
   // D6 (v5.31): a faixa acompanha a referência de cada exame (muda quando o laboratório muda a faixa).
   const refs=ex.map(l=>labRef(l,key)||[null,null]),hasLo=refs.some(r=>r[0]!=null),hasHi=refs.some(r=>r[1]!=null);const ds=[];
@@ -3544,7 +3624,7 @@ function renderLabTrend(){
     options:{...baseOpts,plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7,filter:it=>!it.text.startsWith("_")}}},
       scales:{x:baseOpts.scales.x,y:{...baseOpts.scales.y,beginAtZero:false}}}});
   const lr=ex[ex.length-1],pr=ex.length>1?ex[ex.length-2]:null,last=vals[vals.length-1],prev=pr?vals[vals.length-2]:null;
-  let dh=`<span class="num" style="font-size:22px;font-weight:600;color:var(--txt)">${fmtLab(lr,key)} <span style="font-size:12px;color:var(--muted)">${meta[2]}</span></span> `;
+  let dh=`<span class="num" style="font-size:var(--fs-5);font-weight:600;color:var(--txt)">${fmtLab(lr,key)} <span style="font-size:var(--fs-2);color:var(--muted)">${meta[2]}</span></span> `;
   if(prev!=null&&(labQ(lr,key)||labQ(pr,key)))dh+='<span class="muted">valor censurado: sem variação calculável</span>';
   else if(prev!=null){const diff=+(last-prev).toFixed(2);const pc=prev!==0?Math.round(diff/prev*100):0;const arr=diff>0?"▲":diff<0?"▼":"=";
     dh+=`<span class="muted mono">${arr} ${diff>0?"+":""}${fmtV(diff)} (${pc>0?"+":""}${pc}%) vs anterior</span>`;}
@@ -3652,7 +3732,7 @@ function glpTimeline(forecast){
 }
 function renderGlpLevel(){
   let g=phasedGlp();
-  if(!g.length)return clearCanvas("chGlpLevel","registre aplicações");
+  if(!g.length)return clearCanvas("chGlpLevel",phaseFilter!=="__all__"?"Nenhuma aplicação de GLP-1 nesta fase.":"Nenhuma aplicação de GLP-1 registrada.",goAct("Registrar GLP-1","glp1"));
   // próxima aplicação programada por droga: última dose + cadência (mesma regra do painel "Próxima")
   const show=chartDrugs([...new Set(g.map(i=>i.drug))],"glp1",db.glp1);g=g.filter(i=>show.includes(i.drug));
   const lastBy={};g.forEach(i=>{if(!lastBy[i.drug]||new Date(i.date)>new Date(lastBy[i.drug].date))lastBy[i.drug]=i;});
@@ -3661,7 +3741,7 @@ function renderGlpLevel(){
   // estende a projeção o suficiente para incluir a próxima aplicação mais distante (mín. 14d)
   const fdays=Math.max(14,Math.ceil((maxNext-Date.now())/864e5)+1);
   const tl=glpTimeline(fdays);
-  if(!tl)return clearCanvas("chGlpLevel","registre aplicações");
+  if(!tl)return clearCanvas("chGlpLevel","Nenhuma aplicação de GLP-1 registrada.",goAct("Registrar GLP-1","glp1"));
   const N=tl.days.length,drugs=[...new Set(g.map(i=>i.drug))],per={};drugs.forEach(d=>per[d]=new Array(N).fill(0));
   g.forEach(i=>{const hl=(glpDrugByName(i.drug)||{}).hl||6;const k=Math.LN2/hl;const ti=+new Date(i.date);for(let x=0;x<N;x++){const dt=(+tl.days[x]-ti)/864e5;if(dt>=0)per[i.drug][x]+=i.doseMg*Math.exp(-k*dt);}});
   const nowIdx=tl.days.reduce((a,d,x)=>+d<=Date.now()?x:a,0);
@@ -3679,7 +3759,7 @@ function renderGlpLevel(){
 }
 function renderGlpResult(){
   const tl=glpTimeline(0);
-  if(!tl)return clearCanvas("chGlpResult","sem dados");
+  if(!tl)return clearCanvas("chGlpResult","Precisa de aplicações de GLP-1 registradas.",goAct("Registrar GLP-1","glp1"));
   const N=tl.days.length;const idxOf=iso=>{const x=Math.round((+new Date(iso)-tl.t0)/864e5/tl.stepDays);return x>=0&&x<N?x:null;};
   const weight=new Array(N).fill(null),app=new Array(N).fill(null),nau=new Array(N).fill(null);
   db.biometrics.forEach(b=>{if(b.weight==null)return;const x=idxOf(b.date);if(x!=null)weight[x]=b.weight;});
@@ -4056,7 +4136,7 @@ function renderProtocolAdherence(){
     const a=protAdh(dr,adProtWin);if(!a)return;const {actual,expected,label,pct}=a;
     const col=pct>=90&&pct<=110?PAL.green:pct>=70?PAL.amber:PAL.red;
     const row=document.createElement("div");row.className="wk";
-    row.innerHTML=`<div class="top"><b style="font-size:12.5px">${esc(dr.name)}</b><span class="mg">${actual}/${expected} <span class="muted" style="font-weight:400">(${label})</span></span></div>
+    row.innerHTML=`<div class="top"><b style="font-size:var(--fs-3)">${esc(dr.name)}</b><span class="mg">${actual}/${expected} <span class="muted" style="font-weight:400">(${label})</span></span></div>
       <div class="bar"><i style="width:${Math.min(100,pct)}%;background:${col}"></i></div><div class="pct">${pct}% da frequência esperada · cad ${dr.cadence}d</div>`;
     idx.appendChild(row);
   });
@@ -4098,8 +4178,8 @@ function renderProtCalendar(){
     false);
   const gapList=[];for(let i=1;i<days.length;i++){const gap=(days[i]-days[i-1])/864e5;if(gap>cad*1.5)gapList.push({from:days[i-1],to:days[i],gap:Math.round(gap)});}
   gaps.innerHTML=gapList.length
-    ? '<div class="muted" style="font-size:11px;margin-bottom:5px">Lacunas (intervalo &gt; 1,5× cadência):</div>'+gapList.slice(-6).reverse().map(g=>`<div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);padding:2px 0">${fmtD(new Date(g.from).toISOString())} → ${fmtD(new Date(g.to).toISOString())}: <b style="color:var(--red)">${g.gap}d</b></div>`).join("")
-    : '<div class="muted" style="font-size:11px">Sem lacunas relevantes.</div>';
+    ? '<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Lacunas (intervalo &gt; 1,5× cadência):</div>'+gapList.slice(-6).reverse().map(g=>`<div style="font-family:'IBM Plex Mono',monospace;font-size:var(--fs-2);color:var(--muted);padding:2px 0">${fmtD(new Date(g.from).toISOString())} → ${fmtD(new Date(g.to).toISOString())}: <b style="color:var(--red)">${g.gap}d</b></div>`).join("")
+    : '<div class="muted" style="font-size:var(--fs-1)">Sem lacunas relevantes.</div>';
 }
 $("#adProtSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#adProtSeg .on").classList.remove("on");b.classList.add("on");adProtWin=+b.dataset.win;renderProtocolAdherence();});
 $("#adProtDrug").onchange=e=>{adProtSel=e.target.value;renderProtCalendar();};
@@ -4146,7 +4226,14 @@ const baseOpts={responsive:true,maintainAspectRatio:false,
   plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7}}},
   scales:{x:{ticks:{color:PAL.muted,font:{size:9,family:"IBM Plex Mono"},maxTicksLimit:7},grid:{color:"#2A3038"}},
           y:{ticks:{color:PAL.muted,font:{size:10,family:"IBM Plex Mono"}},grid:{color:"#2A3038"}}}};
-function clearCanvas(id,msg){const cv=$("#"+id),ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=PAL.muted;ctx.font="13px IBM Plex Sans";ctx.textAlign="center";ctx.fillText(msg,cv.width/2,cv.height/2);}
+// Estado vazio de gráfico (F4.5, v6.43): diz o motivo e, com act=[rótulo, fn], oferece o próximo passo. O quadro encolhe; mkChart desfaz.
+function clearCanvas(id,msg,act){const cv=$("#"+id);if(!cv)return;
+  if(charts[id]){charts[id].destroy();delete charts[id];}
+  const wrap=cv.parentElement;wrap.classList.add("is-empty");
+  let box=wrap.querySelector(".chart-empty");if(!box){box=document.createElement("div");box.className="chart-empty";wrap.appendChild(box);}
+  box.innerHTML=`<p>${esc(msg)}</p>`+(act?`<button type="button" class="btn-ghost btn-sm">${esc(act[0])}</button>`:"");
+  if(act)box.querySelector("button").onclick=act[1];}
+const goAct=(label,view)=>[label,()=>goView(view)];
 
 // v6.11: por padrão os gráficos mostram só as drogas em uso (ciclo ativo, drugActive). "Todas" mostra o histórico.
 // Com uma fase escolhida no filtro, valem todas as drogas da fase; se nenhuma estiver em uso, mostra todas.
@@ -4180,7 +4267,7 @@ function renderFreq(){
   if(phaseFilter!=="__all__")inj=inj.filter(i=>(i.phase||"")===phaseFilter);
   const counts={};inj.forEach(i=>counts[i.drug]=(counts[i.drug]||0)+1);
   const labels=chartDrugs(Object.keys(counts),"eaa",db.injections),data=labels.map(l=>counts[l]),colors=labels.map(l=>(drugByName(l)||{}).color||PAL.muted);
-  if(!labels.length)return clearCanvas("chFreq","sem dados no período");
+  if(!labels.length)return clearCanvas("chFreq",(win?`Nenhuma aplicação nos últimos ${win} dias`:"Nenhuma aplicação registrada")+(phaseFilter!=="__all__"?" nesta fase.":"."),win?["Ver tudo",()=>{const b=$('#freqSeg [data-win="0"]');if(b)b.click();}]:goAct("Registrar aplicação","apply"));
   mkChart("chFreq",{type:"bar",data:{labels,datasets:[{data,backgroundColor:colors,borderRadius:6}]},
     options:{...baseOpts,plugins:{legend:{display:false}},scales:{...baseOpts.scales,y:{...baseOpts.scales.y,beginAtZero:true,ticks:{...baseOpts.scales.y.ticks,precision:0}}}}});
 }
@@ -4197,7 +4284,7 @@ function splitForecast(arr,nowIdx,color,label,thick){
 }
 function renderConc(){
   const tl=buildTimeline(14);
-  if(!tl)return clearCanvas("chConc","registre aplicações para ver a curva");
+  if(!tl)return clearCanvas("chConc","A curva aparece com a primeira aplicação registrada.",goAct("Registrar aplicação","apply"));
   const ds=[];
   chartDrugs(tl.drugs,"eaa",db.injections).forEach(dn=>{const c=(drugByName(dn)||{}).color||PAL.muted;ds.push(...splitForecast(tl.series[dn],tl.nowIdx,c,dn));});
   if(tl.totalInj.some(v=>v>0))ds.push(...splitForecast(tl.totalInj,tl.nowIdx,"#ECEFF3","Total injetáveis",true));
@@ -4228,7 +4315,7 @@ function renderSS(){
 
 function renderCorr(){
   const tl=buildTimeline(0);
-  if(!tl)return clearCanvas("chCorr","sem dados");
+  if(!tl)return clearCanvas("chCorr","Precisa de aplicações e de exames no mesmo período.");
   const t0=tl.days[0];
   const idxFor=iso=>{const d=Math.round((+new Date(iso)-t0)/864e5);return d>=0&&d<tl.labels.length?d:null;};
   const e2=[],prol=[],ai=[];
@@ -4247,7 +4334,7 @@ function renderCorr(){
 
 function renderBioChart(){
   const b=db.biometrics.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!b.length)return clearCanvas("chBio","sem biometria");
+  if(!b.length)return clearCanvas("chBio","Nenhuma biometria registrada — o formulário fica acima.");
   const labels=b.map(x=>fmtD(x.date));
   mkChart("chBio",{panDates:b.map(x=>x.date),data:{labels,datasets:[
     {type:"line",label:"Peso (kg)",data:b.map(x=>x.weight),borderColor:PAL.amber,backgroundColor:PAL.amber,borderWidth:2,tension:.3,yAxisID:"y",pointRadius:3,spanGaps:true},
@@ -4271,7 +4358,7 @@ function renderBioList(){
     } else {due.textContent="";due.style.color="";}
   }
   if(!b.length){el.innerHTML='<div class="empty">Nenhum registro de biometria.</div>';return;}
-  el.innerHTML='<div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Registros ('+b.length+')</div>';
+  el.innerHTML='<div class="muted" style="font-size:var(--fs-2);margin-bottom:6px">Registros ('+b.length+')</div>';
   const mkRow=x=>{
     const parts=[];
     if(x.weight!=null)parts.push(fmtV(x.weight,1)+" kg");
@@ -4282,7 +4369,7 @@ function renderBioList(){
     if(x.prot!=null)parts.push("prot "+fmtN(x.prot,1));if(x.whr!=null)parts.push("C/Q "+fmtN(x.whr,2));if(x.hist)parts.push("arredondado (histórico da folha)");
     const row=document.createElement("div");row.className="log-item";
     row.innerHTML='<div class="log-main"><div class="t">'+fmtD(x.date)+
-      (x.method?' <span class="muted" style="font-size:11px">'+esc(x.method)+'</span>':'')+'</div>'+
+      (x.method?' <span class="muted" style="font-size:var(--fs-1)">'+esc(x.method)+'</span>':'')+'</div>'+
       '<div class="s">'+(parts.join(" · ")||"—")+'</div></div>'+
       (x.sheet?'<button class="btn-ghost btn-sm sheet" aria-label="Ver a folha do InBody">folha</button>':"")+'<button class="del" aria-label="Apagar">×</button>';
     row.querySelector(".del").onclick=()=>delBio(x);editable(row,()=>editBio(x));
@@ -4309,7 +4396,7 @@ function delBio(x){
 }
 function renderMoodChart(){
   const c=db.checkins.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!c.length)return clearCanvas("chMood","sem check-ins");
+  if(!c.length)return clearCanvas("chMood","Nenhum check-in registrado — o formulário fica acima.");
   const labels=c.map(x=>fmtD(x.date)),cols=[PAL.pink,PAL.amber,PAL.green,PAL.blue,PAL.red];
   const ds=CHECKS.map((ch,i)=>({label:ch.lbl,data:c.map(x=>x[ch.k]??null),borderColor:cols[i],backgroundColor:cols[i],borderWidth:1.8,tension:.3,pointRadius:2,spanGaps:true}));
   mkChart("chMood",{panDates:c.map(x=>x.date),type:"line",data:{labels,datasets:ds},
@@ -4341,7 +4428,7 @@ function saveBioSheet(rec){
   phPut(p).then(()=>{const r=db.biometrics.find(x=>x.id===rec.id);if(r){r.sheet=true;save();refreshBioViews();}}).catch(()=>toast("Não foi possível salvar a foto da folha"));
 }
 function openBioSheet(b){phGet("inbody_"+b.id).then(p=>{if(!p)return toast("A foto da folha está no aparelho em que foi tirada (fotos não sincronizam)");
-  openHelp(`<img src="${p.dataUrl}" style="width:100%;border-radius:8px" alt="Folha do InBody">`,"InBody · "+fmtD(b.date));}).catch(()=>toast("Fotos indisponíveis neste navegador"));}
+  openHelp(`<img src="${p.dataUrl}" style="width:100%;border-radius:var(--r-sm)" alt="Folha do InBody">`,"InBody · "+fmtD(b.date));}).catch(()=>toast("Fotos indisponíveis neste navegador"));}
 // Linha extra da composição: InBody mais recente com os campos novos e a variação do ECW/TBW.
 function inbodyNote(){
   const has=b=>INBODY_F.some(([k])=>b[k]!=null)||b.seg,ls=db.biometrics.filter(has).sort((a,b)=>new Date(b.date)-new Date(a.date));if(!ls.length)return "";
@@ -4543,7 +4630,7 @@ function fillLabForm(r){
 function rebuildLabForm(){const ed=editRec("lab");buildLabForm(true);resetLabUnits();if(ed)fillLabForm(ed);}
 function renderLabRefRows(){
   const el=$("#labRefRows");if(!el)return;const ks=labFilled();
-  if(!ks.length){el.innerHTML='<div class="muted" style="font-size:12px">Preencha um marcador para ver a faixa dele.</div>';return;}
+  if(!ks.length){el.innerHTML='<div class="muted" style="font-size:var(--fs-2)">Preencha um marcador para ver a faixa dele.</div>';return;}
   const n=(k,v)=>{if(v==null)return"";const s=labUnitSel(k),x=s?fromCanon(k,v,s.value):v;return String(+x.toPrecision(6));};
   el.innerHTML=ks.map(k=>{const r=labRefDraft[k]||labRef(null,k)||[null,null],s=labUnitSel(k);
     return `<div class="ref-row"><span>${esc(labName(k))} <span class="muted">${s?s.value:esc(labUnit(k))}</span></span>`+
@@ -4594,7 +4681,7 @@ function renderLabTable(){
   let h='<table><thead><tr><th>Data</th>'+cols.map(c=>`<th>${c[1]}</th>`).join("")+'<th></th></tr></thead><tbody>';
   // M2 (v5.40): exame depois de 3+ mudanças em 14 dias — causa não atribuível.
   const cfd=new Set(confoundClusters(db.changes,db.labs.map(l=>dkey(l.date))).map(c=>c.lab).filter(Boolean));
-  labs.forEach(l=>{h+=`<tr><td class="num">${fmtD(l.date)}${l.phase?`<br><span style="font-size:11px;color:var(--muted)">${esc(l.phase)}</span>`:""}${cfd.has(dkey(l.date))?'<br><span style="font-size:11px;color:var(--amber)">⚠ várias mudanças</span>':""}</td>`;
+  labs.forEach(l=>{h+=`<tr><td class="num">${fmtD(l.date)}${l.phase?`<br><span style="font-size:var(--fs-1);color:var(--muted)">${esc(l.phase)}</span>`:""}${cfd.has(dkey(l.date))?'<br><span style="font-size:var(--fs-1);color:var(--amber)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>várias mudanças</span>':""}</td>`;
     cols.forEach(([k])=>{const v=l[k];h+=`<td class="num ${flag(k,v,l)}">${v!=null?fmtLab(l,k):"·"}</td>`;});
     h+=`<td><button class="del" data-id="${l.id}">×</button></td></tr>`;});
   /* linhas tocáveis → edição (ligadas abaixo) */
@@ -4735,7 +4822,7 @@ function impRoute(j){if(j&&j.formato==="control-pa"){goView("bio:cardio");paImpL
 const JUDGE_TXT={meta:{ok:"na meta",hi:"acima da meta",lo:"abaixo da meta"},faixa:{ok:"na faixa do laudo",hi:"acima da faixa",lo:"abaixo da faixa"}};
 function judgeLabel(j){return j.st==="unk"?"censurado — sem como comparar":j.st===""?"sem referência":(JUDGE_TXT[j.by]||{})[j.st]||"";}
 function judgeColor(j){return j.st==="hi"||j.st==="lo"?(j.by==="meta"?PAL.amber:PAL.red):j.st==="ok"?PAL.green:PAL.muted;}
-function trackRowHTML(r){
+function trackRowHTML(r,compact){ // F4.8 (v6.44): compact = linha de 48 px; a barra abre ao tocar
   const {m,cur,prev,j,dd}=r,k=m.k,v=+cur[k],ref=labRef(cur,k);
   const tg=(k==="ldl"||k==="apob")?[null,(lipidLevel(1,db.settings.cvRisk,k)||{}).target??null]:(m.target||null);
   const pts=[v,prev?+prev[k]:null,...(ref||[]),...(tg||[])].filter(x=>x!=null&&isFinite(x));
@@ -4745,9 +4832,11 @@ function trackRowHTML(r){
   const col=judgeColor(j),src=j.by==="meta"&&m.src&&!(k==="ldl"||k==="apob")?" ("+m.src+")":"";
   const sub=[j.txt?(j.by==="meta"?"meta ":"faixa ")+j.txt+src:"",judgeLabel(j),prev?"antes "+fmtLab(prev,k):"",fmtD(cur.date).slice(0,5),
     dd!=null?(dd<=0?"reteste vencido":"reteste em "+dd+"d"):""].filter(Boolean).map(esc).join(" · ");
-  return `<div class="trk"><div class="top"><b>${esc(m.name)}</b><span class="val" style="color:${col}">${fmtLab(cur,k)} <span class="muted" style="font-size:11px;font-weight:400">${esc(labUnit(k))}</span></span></div>`+
-    `<div class="bullet">${band(ref,"rf")}${band(tg,"tg")}${prev?`<i class="pv" style="left:${P(+prev[k]).toFixed(1)}%"></i>`:""}<i class="cv" style="left:${P(v).toFixed(1)}%;background:${col}"></i></div>`+
-    `<div class="sub">${sub}</div></div>`;
+  const val=`<span class="val" style="color:${col}">${fmtLab(cur,k)} <span class="muted" style="font-size:var(--fs-1);font-weight:400">${esc(labUnit(k))}</span></span>`;
+  const det=`<div class="bullet">${band(ref,"rf")}${band(tg,"tg")}${prev?`<i class="pv" style="left:${P(+prev[k]).toFixed(1)}%"></i>`:""}<i class="cv" style="left:${P(v).toFixed(1)}%;background:${col}"></i></div>`+
+    `<div class="sub">${sub}</div>`;
+  if(compact)return `<details class="trk c"><summary class="top"><b>${esc(m.name)}${dd!=null&&dd<=0?'<span class="trk-due">reteste</span>':""}</b>${val}</summary>${det}</details>`;
+  return `<div class="trk"><div class="top"><b>${esc(m.name)}</b>${val}</div>`+det+`</div>`;
 }
 function renderTrack(){
   const el=$("#trackList");if(!el)return;const rows=[];
@@ -4760,7 +4849,8 @@ function renderTrack(){
   if(!rows.length){el.innerHTML='<div class="empty">Registre um exame para ver os marcadores acompanhados.</div>';return;}
   const gi=g=>LAB_GROUPS.findIndex(x=>x[0]===g);rows.sort((a,b)=>a.rank-b.rank||gi(a.m.grp)-gi(b.m.grp));
   const main=rows.filter(r=>r.rank<2||r.m.tier===1),rest=rows.filter(r=>!main.includes(r));
-  el.innerHTML=main.map(trackRowHTML).join("")+(rest.length?`<button class="btn btn-ghost btn-sm" id="trackMore" style="width:100%;margin-top:10px">▸ Ver os outros ${rest.length}</button><div id="trackRest" hidden>${rest.map(trackRowHTML).join("")}</div>`:"");
+  const row=r=>trackRowHTML(r,r.rank>0); // fora da meta/faixa: barra completa; o resto em linha compacta
+  el.innerHTML=main.map(row).join("")+(rest.length?`<button class="btn btn-ghost btn-sm" id="trackMore" style="width:100%;margin-top:10px">▸ Ver os outros ${rest.length}</button><div id="trackRest" hidden>${rest.map(row).join("")}</div>`:"");
   const b=$("#trackMore");if(b)b.onclick=()=>{const w=$("#trackRest");w.hidden=!w.hidden;b.textContent=(w.hidden?"▸ Ver os outros ":"▾ Ocultar os outros ")+rest.length;};
 }
 // Catálogo: acompanhar (checkbox), meta pessoal com origem e reteste por marcador; marcador próprio.
@@ -4931,7 +5021,7 @@ function stopBtn(name,kind){
 }
 function offCycleHTML(off,byDrug){
   if(!off.length)return "";
-  return '<div class="muted" style="font-size:11px;margin-top:10px">Fora do ciclo: '+off.map(k=>"<b>"+esc(k)+"</b> (última "+fmtD(byDrug[k].date)+")").join(" · ")+'. Uma nova aplicação reativa.</div>';
+  return '<div class="muted" style="font-size:var(--fs-1);margin-top:10px">Fora do ciclo: '+off.map(k=>"<b>"+esc(k)+"</b> (última "+fmtD(byDrug[k].date)+")").join(" · ")+'. Uma nova aplicação reativa.</div>';
 }
 function dueList(){const out=[];const e=lastByDrug(db.injections.filter(i=>!(drugByName(i.drug)||{}).anc));Object.keys(e).forEach(k=>{if(!drugActive(k,"eaa",e[k].date))return;const d=drugByName(k)||{};const cad=d.cadence||2;const dd=dueDays(e[k].date,cad);if(dd<=0)out.push({name:k,dd,kind:"EAA"});});const g=lastByDrug(db.glp1);Object.keys(g).forEach(k=>{if(!drugActive(k,"glp1",g[k].date))return;const d=glpDrugByName(k)||{};const cad=d.cadence||7;const dd=dueDays(g[k].date,cad);if(dd<=0)out.push({name:k,dd,kind:"GLP-1"});});return out;}
 // ---------- Co-protocolo (ancilares) — C1 · M10 (v5.50) ----------
@@ -4956,8 +5046,8 @@ function renderCoProtocol(){
   items.forEach(it=>{
     const [col,label]=it.status==="done"?[PAL.green,"✓ feito"]:it.status==="overdue"?[PAL.red,"atrasado "+(-it.dd)+"d"]:it.status==="due"?[PAL.amber,"hoje"]:[PAL.muted,"em "+it.dd+"d"];
     const row=document.createElement("div");row.className="log-item";
-    row.innerHTML=`<div class="log-swatch" style="background:${col}"></div><div class="log-main"><div class="t">${esc(it.drug)} <span class="muted" style="font-size:11px">${fmtV(it.dose)} mg</span></div>`+
-      `<div class="s">${esc(it.reason)}</div></div><div class="log-dose" style="color:${col};font-size:12px">${label}</div>`;
+    row.innerHTML=`<div class="log-swatch" style="background:${col}"></div><div class="log-main"><div class="t">${esc(it.drug)} <span class="muted" style="font-size:var(--fs-1)">${fmtV(it.dose)} mg</span></div>`+
+      `<div class="s">${esc(it.reason)}</div></div><div class="log-dose" style="color:${col};font-size:var(--fs-2)">${label}</div>`;
     row.appendChild(doseActions("eaa",it.drug,it.status==="due"||it.status==="overdue"));
     el.appendChild(row);
   });
@@ -5030,13 +5120,13 @@ async function copyText(txt,title){
   try{await navigator.clipboard.writeText(txt);return toast("Copiado ✓");}catch(e){}
   try{const ta=document.createElement("textarea");ta.value=txt;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;opacity:0";
     document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();if(ok)return toast("Copiado ✓");}catch(e){}
-  openHelp('<pre style="white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text">'+esc(txt)+'</pre>',title);
+  openHelp('<pre style="white-space:pre-wrap;font-size:var(--fs-2);user-select:text;-webkit-user-select:text">'+esc(txt)+'</pre>',title);
 }
 $("#protoCopy").onclick=()=>copyText(protoText(protoRows()),"Protocolo vigente");
 function renderResumo(){
   $("#resumoDate").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
   renderPending();
-  const cd=cycleDay();const lw=lastBioWeight();const series=weightSeries();
+  const lw=lastBioWeight();const series=weightSeries();
   // C6 (v5.30): ritmo em kg/semana (weightRate) — regressão de 28 dias ou, com InBody esparso, entre as 2 últimas
   // medições. Antes comparava os últimos 7 *registros*, que com InBody são meses.
   let trendTxt="—",trendCol=PAL.muted,trendLbl="kg/semana";
@@ -5044,13 +5134,9 @@ function renderResumo(){
   if(wr){const r=wr.rate;trendTxt=(r<-.05?"▼":r>.05?"▲":"▬")+" "+(r>0?"+":"")+fmtN(r,2);
     trendCol=r<-.05?PAL.green:r>.05?PAL.red:PAL.muted;
     if(daysSince(new Date(wr.lastT).toISOString())>7){const d=new Date(wr.lastT);trendLbl="kg/sem até "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}}
-  const nextDue=labDueList()[0];   // M1: reteste por marcador (o mais próximo/atrasado)
-  // Exame: valor curto em dias (cabe a 360 px); atrasado em vermelho com rótulo próprio
-  let examTxt="—",examLbl="próx. exame",examSty="font-size:15px";
-  if(nextDue){const dd=nextDue.dd;
-    if(dd<=0){examTxt=(-dd)+"d";examLbl="exame atrasado";examSty+=";color:"+PAL.red;}else examTxt=dd+"d";}
-  $("#resumoKpi").innerHTML=kpi3([cd!=null?cd:"—","dia do ciclo"],[lw?fmtN(lw.weight,1):"—","peso (kg)"],[trendTxt,trendLbl,"color:"+trendCol+";font-size:14px"],[examTxt,examLbl,examSty]);
-  renderResumoNext();renderRitual();renderPersonal();renderResumoBp();
+  // F4.4 (v6.45): dia do ciclo e próxima coleta foram para a faixa do ciclo (renderStrip)
+  $("#resumoKpi").innerHTML=kpi3([lw?fmtN(lw.weight,1):"—","peso (kg)"],[trendTxt,trendLbl,"color:"+trendCol+";font-size:var(--fs-3)"]);
+  renderStrip();renderRitual();renderPersonal();renderResumoBp();
 }
 // ---------- PENDÊNCIAS DE HOJE (F2.2) ----------
 // Uma lista única no topo do Resumo; cada item com a sua ação. Peso = 4+ dias sem pesar (cut perde precisão);
@@ -5085,7 +5171,7 @@ function pendItems(){
 }
 function goCard(view,sel){const el0=$(sel),sc=el0&&el0.closest(".card[data-sec]");goView(sc&&view==="bio"?"bio:"+sc.dataset.sec:view);const el=$(sel);if(!el)return;const c=el.closest(".card")||el;c.classList.remove("collap");c.scrollIntoView({block:"start"});window.scrollBy(0,-56);}
 function renderPending(){
-  const el=$("#resumoDue");if(!el)return;const items=pendItems();
+  const el=$("#resumoDue");if(!el)return;const items=pendItems().filter(it=>it.act!=="dose"); // F4.4: doses ficam na faixa do ciclo
   if(!items.length){el.innerHTML='<div class="note ok" style="margin:0 0 10px">✓ Nada pendente hoje.</div>';return;}
   el.innerHTML='<div class="pend-h">Pendências de hoje</div>';
   items.forEach(it=>{
@@ -5140,12 +5226,40 @@ function nextDoses(){
   add(lastByDrug(db.glp1),glpDrugByName,"GLP-1",7);
   return rows.sort((a,b)=>a.dd-b.dd);
 }
-function renderResumoNext(){
-  const el=$("#resumoNext"),rows=nextDoses();
-  if(!rows.length){el.innerHTML='<div class="empty">'+(db.injections.length||db.glp1.length?"Nenhuma droga ativa no ciclo.":"Sem aplicações registradas.")+'</div>';return;}
-  el.innerHTML="";
-  rows.forEach(r=>{const col=r.dd<=0?PAL.red:r.dd<=1?PAL.amber:PAL.green;const row=document.createElement("div");row.className="log-item";
-    row.innerHTML='<div class="log-swatch" style="background:'+r.col+'"></div><div class="log-main"><div class="t">'+esc(r.k)+' <span class="muted" style="font-size:11px">'+r.kind+'</span></div><div class="s">'+r.next.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+'</div></div><div class="log-dose" style="color:'+col+';font-size:12px">'+(r.dd<0?-r.dd+"d atras.":r.dd===0?"hoje":"em "+r.dd+"d")+'</div>';
+// ---------- FAIXA DO CICLO (F4.4, v6.45) ----------
+// 14 dias (7 para trás, 6 para frente) com uma linha por droga no ciclo ativo (EAA, ancilares, GLP-1) e uma de
+// exames/doações. A conta das células é cycleStrip (bloco calc); aqui só os dados e o desenho. Substitui o card
+// "Próximas doses", as pendências de dose e as caixas "dia do ciclo" / "próx. exame".
+function stripData(){
+  const today=todayInput(),from=addDaysKey(today,-7),rows=[];
+  const add=(list,kind,defCad,anc)=>{const by=lastByDrug(list);Object.keys(by).forEach(k=>{const last=by[k];if(!drugActive(k,kind,last.date))return;
+    const d=drugDef(k,kind)||{},cad=d.cadence||defCad;
+    rows.push({name:k,kind,anc,cad,dd:dueDays(last.date,cad),color:d.color||PAL.muted,doseKeys:list.filter(i=>i.drug===k&&dkey(i.date)>=from).map(i=>dkey(i.date))});});};
+  add(db.injections.filter(i=>!(drugByName(i.drug)||{}).anc),"eaa",2,false);
+  add(db.injections.filter(i=>!!(drugByName(i.drug)||{}).anc),"eaa",2,true);
+  add(db.glp1,"glp1",7,false);
+  // exames e doações: coletas e doações da janela + o reteste mais próximo (vencido = marca em hoje)
+  const nd=labDueList()[0],ev=[...db.labs.map(l=>dkey(l.date)),...(db.donations||[]).map(d=>dkey(d.date))].filter(k=>k>=from&&k<=today);
+  if(ev.length||(nd&&nd.dd<=6))rows.push({name:"Coleta",kind:"exam",cad:0,dd:nd?nd.dd:null,color:PAL.muted,doseKeys:ev,lab:nd||null});
+  return cycleStrip(rows,today);
+}
+function renderStrip(){
+  const el=$("#cycleStrip");if(!el)return;const s=stripData(),cd=cycleDay();
+  if(!s.rows.length){el.innerHTML=db.injections.length||db.glp1.length?'<div class="cyc-top"><span>Nenhuma droga no ciclo · uma nova aplicação reativa</span></div>':"";return;}
+  const first=n=>{const w=n.split(" (")[0].split(" ")[0];return s.rows.filter(r=>r.name.split(" (")[0].split(" ")[0]===w).length>1?n.split(" (")[0]:w;};
+  const sub=r=>r.kind==="exam"?(r.dd==null?"doação/coleta":r.dd<0?"reteste vencido":r.dd===0?"reteste hoje":"reteste em "+r.dd+"d")
+    :r.state==="done"?"feita hoje":r.state==="late"?(-r.dd)+"d atrasada":r.state==="due"?"hoje":r.dd===1?"amanhã":"em "+r.dd+"d";
+  const cells=r=>r.cells.map((c,i)=>`<i class="${c||""}${i===s.today?" t":""}"></i>`).join("");
+  const head=s.days.map((k,i)=>`<span${i===s.today?' class="now"':""}>${(i-s.today)%2?"":+k.slice(8)}</span>`).join(""); // dia sim, dia não (cabe a 360 px), sempre com hoje
+  el.innerHTML=`<div class="cyc-top"><span>${cd!=null?"Dia <b>"+cd+"</b> do ciclo":"Ciclo"}</span><span class="cyc-leg"><span><i class="done"></i>feita</span><span><i class="plan"></i>prevista</span></span></div>`+
+    `<div class="cyc-row cyc-head" aria-hidden="true"><span></span><span class="cyc-cells">${head}</span></div>`;
+  s.rows.forEach(r=>{
+    const act=(r.state==="late"||r.state==="due")&&r.kind!=="exam"?"dose":r.kind==="exam"&&r.dd!=null&&r.dd<=0?"exam":null;
+    const row=document.createElement(act?"button":"div");
+    row.className="cyc-row st-"+(r.state||"ok")+(act?" act":"");row.style.setProperty("--c",r.kind==="exam"?"var(--txt)":r.color);
+    if(act){row.type="button";row.setAttribute("aria-label",act==="dose"?"Registrar "+r.name+" — "+sub(r):"Abrir os exames — "+sub(r));
+      row.onclick=act==="dose"?()=>quickDose(r.kind,r.name):()=>goView("bio:exames");}
+    row.innerHTML=`<span class="cyc-name"><b>${esc(first(r.name))}</b><small>${esc(sub(r))}</small></span><span class="cyc-cells">${cells(r)}</span>`;
     el.appendChild(row);});
 }
 function recordDaySet(){
@@ -5170,7 +5284,7 @@ function renderAppAdherence(){
 function renderBodyComp(){
   const s=db.biometrics.filter(x=>x.weight!=null&&x.bf!=null).map(x=>({t:+new Date(x.date),date:x.date,weight:x.weight,bf:x.bf,smm:x.smm!=null?x.smm:null,visceral:x.visceral!=null?x.visceral:null,lean:x.weight*(1-x.bf/100),fat:x.weight*(x.bf/100)})).sort((a,b)=>a.t-b.t);
   const hM=(db.settings.heightCm||176)/100;const kpi=$("#compKpi"),note=$("#compNote");
-  if(!s.length){kpi.innerHTML="";note.innerHTML="";clearCanvas("chComp","registre peso + %GC");return;}
+  if(!s.length){kpi.innerHTML="";note.innerHTML="";clearCanvas("chComp","Precisa de um registro com peso e %GC.");return;}
   const last=s[s.length-1],first=s[0];const ffmi=last.lean/(hM*hM);
   // MME e gordura visceral: último valor disponível + variação vs primeiro disponível
   const smmPts=s.filter(x=>x.smm!=null),viscPts=s.filter(x=>x.visceral!=null);
@@ -5237,7 +5351,7 @@ function renderGoals(){
   defs.forEach(([k,lbl,unit,dec])=>{
     const target=g[k];if(target==null)return;
     const c=cur[k], s=start[k];
-    if(c==null){rows.push('<div class="wk"><div style="display:flex;justify-content:space-between"><span style="font-size:13px">'+lbl+'</span><span class="mg">alvo '+fmtN(target,dec)+unit+'</span></div><div class="pct">sem registro de biometria</div></div>');return;}
+    if(c==null){rows.push('<div class="wk"><div style="display:flex;justify-content:space-between"><span style="font-size:var(--fs-3)">'+lbl+'</span><span class="mg">alvo '+fmtN(target,dec)+unit+'</span></div><div class="pct">sem registro de biometria</div></div>');return;}
     // Progresso = quanto do caminho entre início e alvo já foi percorrido
     const totalGap=(s!=null)?(target-s):null;          // distância total planejada
     const remaining=target-c;                          // o que falta
@@ -5252,7 +5366,7 @@ function renderGoals(){
     rows.push(
       '<div class="wk">'+
         '<div style="display:flex;justify-content:space-between;align-items:baseline">'+
-          '<span style="font-size:13px">'+lbl+' <span class="muted" style="font-size:11px">atual '+fmtN(c,dec)+unit+'</span></span>'+
+          '<span style="font-size:var(--fs-3)">'+lbl+' <span class="muted" style="font-size:var(--fs-1)">atual '+fmtN(c,dec)+unit+'</span></span>'+
           '<span class="mg">alvo '+fmtN(target,dec)+unit+'</span>'+
         '</div>'+
         '<div class="bar"><i style="width:'+pct+'%;background:'+barCol+'"></i></div>'+
@@ -5267,7 +5381,7 @@ function renderGoals(){
     const dstr=new Date(g.deadline+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"});
     deadlineTxt='<div class="note" style="margin-top:10px;border-left-color:'+col+'">Prazo: <b>'+dstr+'</b> · '+(dd<0?Math.abs(dd)+" dias atrás (vencido)":dd===0?"hoje":"em "+dd+" dias")+'</div>';
   }
-  if(!rows.length&&!deadlineTxt){el.innerHTML='<div class="muted" style="font-size:12px">Defina até duas metas abaixo (as outras são calculadas) para acompanhar o progresso.</div>';return;}
+  if(!rows.length&&!deadlineTxt){el.innerHTML='<div class="muted" style="font-size:var(--fs-2)">Defina até duas metas abaixo (as outras são calculadas) para acompanhar o progresso.</div>';return;}
   // C4: metas que não fecham entre si (dados de antes da v5.30) e o que a meta implica a partir de hoje.
   let extra="";const d=goalDerive(g);
   if(d.conflict){const c=d.conflict[0],[a,b]=d.basis,dec=GOAL_FIELDS.find(f=>f[0]===c.k)[3],u=c.k==="bf"?"%":" kg";
@@ -5287,7 +5401,7 @@ function renderGoals(){
 // ---------- M6: tendência de peso ----------
 function renderWeightTrend(){
   const s=weightSeries();const kpi=$("#wtTrendKpi"),note=$("#wtTrendNote");
-  if(s.length<2){kpi.innerHTML="";note.innerHTML="";clearCanvas("chWtTrend","registre peso na aba Saúde");return;}
+  if(s.length<2){kpi.innerHTML="";note.innerHTML="";clearCanvas("chWtTrend","A tendência aparece a partir do segundo peso registrado.");return;}
   const ma=s.map(p=>{const win=s.filter(q=>q.t<=p.t&&q.t>=p.t-7*864e5);return {t:p.t,date:p.date,raw:p.w,ma:win.reduce((a,b)=>a+b.w,0)/win.length};});
   const recent=ma.filter(p=>p.t>=Date.now()-28*864e5);const reg=recent.length>=2?recent:ma;
   let rate=null;
@@ -5297,7 +5411,7 @@ function renderWeightTrend(){
   if(goal&&rate&&rate<-.02&&curMA>goal){const eta=new Date(Date.now()+(curMA-goal)/-rate*7*864e5);etaTxt=eta.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"});}
   else if(goal&&curMA<=goal)etaTxt="atingida ✓";
   const plateau=rate!=null&&Math.abs(rate)<0.1&&(ma[ma.length-1].t-ma[0].t)>=21*864e5;
-  kpi.innerHTML=kpi3([fmtN(curMA,1),"média 7d (kg)"],[rate==null?"—":(rate>0?"+":"")+fmtN(rate,2),"kg/semana","color:"+(rate<-.02?PAL.green:rate>.02?PAL.red:PAL.muted)+";font-size:15px"],[goal?etaTxt:"defina alvo","ETA alvo","font-size:13px"]);
+  kpi.innerHTML=kpi3([fmtN(curMA,1),"média 7d (kg)"],[rate==null?"—":(rate>0?"+":"")+fmtN(rate,2),"kg/semana","color:"+(rate<-.02?PAL.green:rate>.02?PAL.red:PAL.muted)+";font-size:var(--fs-4)"],[goal?etaTxt:"defina alvo","ETA alvo","font-size:var(--fs-3)"]);
   const labels=ma.map(p=>fmtD(p.date));
   const ds=[
     {type:"line",label:"Peso",data:ma.map(p=>+p.raw.toFixed(2)),borderColor:PAL.muted,backgroundColor:PAL.muted,borderWidth:1,tension:.2,pointRadius:2,spanGaps:true},
@@ -5355,7 +5469,7 @@ function renderPressure(){
   }else{st.className="";st.innerHTML="";}
   // v6.30: a linha passa só pelas leituras de rotina; a pontual é ponto vazado fora da linha.
   const pts=list.slice().reverse(),sp=p=>!!p.spot,ln=f=>pts.map(p=>sp(p)?null:p[f]);
-  if(!pts.length)clearCanvas("chBP","sem registros de pressão");
+  if(!pts.length)clearCanvas("chBP","Nenhuma leitura de pressão registrada.");
   else{const ds=[
     {label:"Sistólica",data:ln("sys"),borderColor:PAL.red,backgroundColor:PAL.red,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
     {label:"Diastólica",data:ln("dia"),borderColor:PAL.blue,backgroundColor:PAL.blue,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
@@ -5575,7 +5689,7 @@ function renderNightHr(){
   if(hr&&hr.avg7!=null&&hr.avg7>=70){warn=true;msgs.push(`FC média no sono de ${fmtN(hr.avg7,0)} bpm — elevada.`);}
   if(msgs.length){st.className="note"+(warn?" warn":" ok");st.style.margin="8px 0 0";st.innerHTML=msgs.join(" ");}else{st.className="";st.innerHTML="";}
   const keys=Object.keys(db.daily||{}).filter(k=>{const d=db.daily[k];return d&&(d.sleepHrv!=null||d.sleepHr!=null||d.sleepHrMin!=null);}).sort();
-  if(!keys.length)return clearCanvas("chNightHr","sem registros de FC/HRV no sono");
+  if(!keys.length)return clearCanvas("chNightHr","Nenhuma FC ou HRV do sono registrada.",goAct("Abrir o Diário","diario"));
   const v=(k,f)=>db.daily[k][f]??null;
   const roll=keys.map(k=>{const lo=dkey(addDays(new Date(k+"T12:00:00"),-6));const w=keys.filter(x=>x>=lo&&x<=k).map(x=>v(x,"sleepHrv")).filter(x=>x!=null);return w.length?+(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1):null;});
   mkChart("chNightHr",{panDates:keys.map(k=>k+"T12:00:00"),data:{labels:keys.map(k=>fmtD(k+"T12:00:00")),datasets:[
@@ -5636,7 +5750,7 @@ function renderCVDashboard(){
   const worst=sig.reduce((m,s)=>s.lvl>m.lvl?s:m,sig[0]);
   const vcol=tone(worst.lvl),vtxt=cvVerdictTxt(worst.lvl);
   const ageTxt=s=>s.age==null?"":s.age?" · há "+s.age+" d":" · hoje";
-  v.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:50%;background:${vcol};flex:none"></span><b style="color:${vcol};font-size:14px">${vtxt}</b><span class="muted" style="font-size:12px">${worst.lvl>=1?`${worst.lbl}: ${worst.val}${worst.hint?" ("+worst.hint+")":""}${ageTxt(worst)}`:"nenhum sinal de alerta"}</span></div>`;
+  v.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:50%;background:${vcol};flex:none"></span><b style="color:${vcol};font-size:var(--fs-3)">${vtxt}</b><span class="muted" style="font-size:var(--fs-2)">${worst.lvl>=1?`${worst.lbl}: ${worst.val}${worst.hint?" ("+worst.hint+")":""}${ageTxt(worst)}`:"nenhum sinal de alerta"}</span></div>`;
   box.innerHTML="";
   sig.sort((a,b)=>b.lvl-a.lvl).forEach(s=>{
     const row=document.createElement("div");row.className="bm-zone";row.style.marginBottom="6px";
@@ -5703,7 +5817,7 @@ function renderDerived(){
   if(!d){el.innerHTML='<div class="empty">Nenhum exame registrado.</div>';return;}
   const {rows,notes}=d;
   if(!rows.length){el.innerHTML='<div class="empty">Faltam marcadores-base no último exame.</div>';return;}
-  el.innerHTML='<table><tbody>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td class="num"><b>'+r[1]+'</b></td><td class="muted" style="font-size:11px">'+r[2]+'</td></tr>').join("")+'</tbody></table>'+
+  el.innerHTML='<table><tbody>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td class="num"><b>'+r[1]+'</b></td><td class="muted" style="font-size:var(--fs-1)">'+r[2]+'</td></tr>').join("")+'</tbody></table>'+
     notes.map(n=>`<div class="note ${n[0]}" style="margin:8px 0 0">${n[1]}</div>`).join("");
 }
 // D5 (v5.31): treino registrado nos 3 dias antes da coleta (CPK e TGO sobem por 48–72 h) → "em 28/08 e 29/08" ou "".
@@ -5754,7 +5868,7 @@ function ironData(){
 }
 function renderIron(){
   const el=$("#ironStatus"),{out}=ironData();
-  el.innerHTML=out.length?out.map(x=>'<div class="note '+x[0]+'" style="margin:6px 0 0">'+x[1]+'</div>').join(""):'<div class="muted" style="font-size:12px">Registre Hct e ferritina nos exames.</div>';
+  el.innerHTML=out.length?out.map(x=>'<div class="note '+x[0]+'" style="margin:6px 0 0">'+x[1]+'</div>').join(""):'<div class="muted" style="font-size:var(--fs-2)">Registre Hct e ferritina nos exames.</div>';
   renderIronChart();renderDonList();
 }
 // S4 (v5.90): um marcador por vez (antes: Hct e ferritina em dois eixos). Faixa do laudo em linhas tracejadas (teto em
@@ -5768,7 +5882,7 @@ function renderIronChart(){
   const day=d=>dkey(d)+"T12:00:00",ls=db.labs.filter(l=>l[k]!=null).sort((a,b)=>new Date(a.date)-new Date(b.date));
   const tri=k==="hct"||k==="hb"?db.donations.filter(d=>d[k]!=null):[];
   const dates=[...new Set([...ls.map(l=>day(l.date)),...tri.map(d=>day(d.date))])].sort();
-  if(!dates.length)return clearCanvas("chIron","sem "+nm+" registrado");
+  if(!dates.length)return clearCanvas("chIron","Nenhum valor de "+nm+" nos exames registrados.");
   const at=(arr,f)=>dates.map(d=>{const r=arr.find(x=>day(x.date)===d);return r?f(r):null;});
   const labs=at(ls,l=>l),vals=labs.map(l=>l?+l[k]:null),qs=labs.map(l=>l?labQ(l,k):"");
   const dons=db.donations.map(d=>dkey(d.date)).sort();
@@ -5795,13 +5909,13 @@ function renderDonStatus(){
   if(st&&st.last){const free=st.freeKey<=todayInput();
     k.innerHTML=kpi3([st.days+" d","desde a última doação"],[st.n12+" de "+st.max,"em 12 meses"],
       [free?"cumprido":d5(st.freeKey),"intervalo da norma",free?"color:"+PAL.muted:""]);}
-  p.innerHTML=st&&st.phl?`<div class="muted" style="font-size:12px;margin-top:6px">Sangria terapêutica há ${st.phl.days} d (${d5(st.phl.last)}) · intervalo definido pelo médico</div>`:"";
+  p.innerHTML=st&&st.phl?`<div class="muted" style="font-size:var(--fs-2);margin-top:6px">Sangria terapêutica há ${st.phl.days} d (${d5(st.phl.last)}) · intervalo definido pelo médico</div>`:"";
 }
 function renderDonList(){
   const el=$("#donList");if(!el)return;
   renderDonStatus();syncDonKind();if(!$("#donDate").value)$("#donDate").value=todayInput();
   const ds=db.donations.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
-  if(!ds.length){el.innerHTML='<div class="muted" style="font-size:12px">Nenhuma doação ou sangria registrada.</div>';return;}
+  if(!ds.length){el.innerHTML='<div class="muted" style="font-size:var(--fs-2)">Nenhuma doação ou sangria registrada.</div>';return;}
   el.innerHTML="";
   ds.forEach(d=>{
     const ch=(db.changes||[]).find(c=>c.auto==="don:"+d.id),n=ch?changeN(ch.id):null,k=dkey(d.date);
@@ -5810,7 +5924,7 @@ function renderDonList(){
     const lab=[ar("hct"),ar("fer")].filter(Boolean).join(" · ");
     const rv=ch&&ch.rev?(changeRetestDone(ch)?"reteste feito":"reteste "+fmtD(ch.rev.from+"T12:00:00").slice(0,5)+"–"+fmtD(ch.rev.to+"T12:00:00").slice(0,5)):"";
     const row=document.createElement("div");row.className="log-item";
-    row.innerHTML=`<div class="log-main"><div class="t" style="font-size:12.5px">${DON_LBL[donKind(d)]} · ${fmtN(donVol(d),0)} mL${n?` <span class="muted">#${n}</span>`:""}</div>`+
+    row.innerHTML=`<div class="log-main"><div class="t" style="font-size:var(--fs-3)">${DON_LBL[donKind(d)]} · ${fmtN(donVol(d),0)} mL${n?` <span class="muted">#${n}</span>`:""}</div>`+
       `<div class="s">${fmtD(d.date)}${d.place?" · "+esc(d.place):""}${rv?" · "+rv:""}</div>`+
       (tri?`<div class="s">triagem ${tri}</div>`:"")+(lab?`<div class="s">${lab}</div>`:"")+(d.note?`<div class="s">${esc(d.note)}</div>`:"")+
       `</div><button class="del" aria-label="Apagar">×</button>`;
@@ -5827,7 +5941,7 @@ function renderDonList(){
 function renderSymptomHormone(){
   const c=db.checkins.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
   const labs=db.labs.filter(l=>l.e2!=null||l.prol!=null).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!c.length&&!labs.length)return clearCanvas("chSymHorm","sem check-ins/exames");
+  if(!c.length&&!labs.length)return clearCanvas("chSymHorm","Precisa de check-ins ou de exames com E2 e prolactina.");
   const dates=[...new Set([...c.map(x=>x.date),...labs.map(x=>x.date)])].sort((a,b)=>new Date(a)-new Date(b));
   const labels=dates.map(d=>fmtD(d));
   const pick=(arr,d,k)=>{const f=arr.find(x=>x.date===d);return f&&f[k]!=null?f[k]:null;};
@@ -5869,7 +5983,7 @@ function renderFotoCapture(){
     const p=photoFor(date,ang);const col=document.createElement("div");
     const tile=document.createElement("div");tile.className="ftile";tile.style.height="120px";
     if(p)tile.innerHTML='<img src="'+p.dataUrl+'">';
-    else tile.innerHTML='<img class="ph" src="'+DEFAULT_PHOTO+'" style="width:auto;height:80%;object-fit:contain"><span style="position:absolute;bottom:6px;right:6px;color:var(--act);font-size:20px;line-height:1">+</span>';
+    else tile.innerHTML='<img class="ph" src="'+DEFAULT_PHOTO+'" style="width:auto;height:80%;object-fit:contain"><span style="position:absolute;bottom:6px;right:6px;color:var(--act);font-size:var(--fs-5);line-height:1">+</span>';
     tile.onclick=()=>{captureAngle=ang;captureDate=date;$("#fotoFile").click();};
     col.appendChild(tile);const cap=document.createElement("div");cap.className="fcap";cap.textContent=lbl;col.appendChild(cap);
     wrap.appendChild(col);
@@ -5890,13 +6004,13 @@ function drawCompare(){
   const a=$("#cmpA").value,b=$("#cmpB").value;const pa=photoFor(a,compareAngle),pb=photoFor(b,compareAngle);
   if(!pa||!pb){el.innerHTML='<div class="empty">Registre ao menos duas datas neste ângulo para comparar.</div>';return;}
   const ba=bioNear(a),bb=bioNear(b);
-  const cell=(p,d,bio,tag,hl)=>'<div><div class="ftile" style="height:210px;cursor:default"><img src="'+p.dataUrl+'"><span class="fdchip"'+(hl?' style="background:rgba(240,180,76,.9);color:#1a1200"':'')+'>'+fmtD(d)+' · '+tag+'</span></div><div style="display:flex;justify-content:space-between;font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:600;margin-top:6px"><span>'+(bio&&bio.weight!=null?fmtN(bio.weight,1)+" kg":"—")+'</span><span style="color:var(--muted)">'+(bio&&bio.bf!=null?fmtN(bio.bf,1)+"%":"—")+'</span></div></div>';
+  const cell=(p,d,bio,tag,hl)=>'<div><div class="ftile" style="height:210px;cursor:default"><img src="'+p.dataUrl+'"><span class="fdchip"'+(hl?' style="background:rgba(240,180,76,.9);color:#1a1200"':'')+'>'+fmtD(d)+' · '+tag+'</span></div><div style="display:flex;justify-content:space-between;font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-1);font-weight:600;margin-top:6px"><span>'+(bio&&bio.weight!=null?fmtN(bio.weight,1)+" kg":"—")+'</span><span style="color:var(--muted)">'+(bio&&bio.bf!=null?fmtN(bio.bf,1)+"%":"—")+'</span></div></div>';
   let html='<div class="grid2">'+cell(pa,a,ba,"antes",false)+cell(pb,b,bb,"depois",true)+'</div>';
   if(ba&&bb){const pills=[];
     if(ba.weight!=null&&bb.weight!=null){const dw=bb.weight-ba.weight;pills.push([(dw>0?"+":"")+fmtN(dw,1)+" kg",dw<0]);}
     if(ba.bf!=null&&bb.bf!=null){const dbf=bb.bf-ba.bf;pills.push([(dbf>0?"+":"")+fmtN(dbf,1)+"% GC",dbf<0]);}
     if(ba.smm!=null&&bb.smm!=null){const ds=bb.smm-ba.smm;pills.push(["MME "+(ds>0?"+":"")+fmtN(ds,1),ds>0]);}
-    if(pills.length)html+='<div style="display:flex;gap:6px;margin-top:10px">'+pills.map(p=>'<span style="flex:1;text-align:center;font-family:\'IBM Plex Mono\',monospace;font-size:11px;font-weight:600;padding:6px 2px;border-radius:6px;background:'+(p[1]?"rgba(52,211,153,.13)":"rgba(248,113,113,.13)")+';color:'+(p[1]?"var(--green)":"var(--red)")+'">'+p[0]+'</span>').join("")+'</div>';
+    if(pills.length)html+='<div style="display:flex;gap:6px;margin-top:10px">'+pills.map(p=>'<span style="flex:1;text-align:center;font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-1);font-weight:600;padding:6px 2px;border-radius:var(--r-in);background:'+(p[1]?"rgba(52,211,153,.13)":"rgba(248,113,113,.13)")+';color:'+(p[1]?"var(--green)":"var(--red)")+'">'+p[0]+'</span>').join("")+'</div>';
   } else html+='<div class="note" style="margin-top:8px">Sem biometria a ±14d de uma das datas — registre peso/%GC na aba Saúde para ver os deltas.</div>';
   el.innerHTML=html;
 }
@@ -5908,7 +6022,7 @@ function renderFotoTimeline(){
   el.innerHTML="";
   dates.forEach(d=>{
     const row=document.createElement("div");row.style.cssText="padding:10px 0;border-bottom:1px solid var(--line)";
-    row.innerHTML='<div style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;color:var(--muted);margin-bottom:6px">'+fmtD(d)+'</div>';
+    row.innerHTML='<div style="font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-2);color:var(--muted);margin-bottom:6px">'+fmtD(d)+'</div>';
     const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:8px";
     ANGLES.forEach(([ang,lbl])=>{
       const p=photoFor(d,ang);const cell=document.createElement("div");
@@ -6002,7 +6116,7 @@ function renderPersonal(){
   const lbl=bal>0?(bal===1?"aula a repor":"aulas a repor"):bal<0?(bal===-1?"aula adiantada":"aulas adiantadas"):"saldo em dia";
   const col=bal>0?PAL.amber:bal<0?PAL.blue:PAL.green;
   const since="desde "+fmtD(p.start+"T12:00:00")+(+p.initial?" · saldo inicial "+p.initial:"");
-  let h=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div class="num" style="font-size:38px;font-weight:600;line-height:1;color:${col}">${Math.abs(bal)}</div><div><div style="font-size:14px;font-weight:600">${lbl}</div><div class="muted" style="font-size:11.5px">${since}</div></div></div>`;
+  let h=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div class="num" style="font-size:var(--fs-6);font-weight:600;line-height:1;color:${col}">${Math.abs(bal)}</div><div><div style="font-size:var(--fs-3);font-weight:600">${lbl}</div><div class="muted" style="font-size:var(--fs-2)">${since}</div></div></div>`;
   // semana atual: uma vaga por aula do plano (+ extras)
   const cur=weeks[weeks.length-1],slots=Math.max(n,cur.done);
   const wd=k=>new Date(k+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit"}).replace(".","");
@@ -6018,7 +6132,7 @@ function renderPersonal(){
     [closedW.length?fmtN(closedW.reduce((a,w)=>a+w.done,0)/closedW.length,1):"—","média/sem"],
     [closedW.length?Math.round(full/closedW.length*100)+"%":"—","semanas completas"])+'</div>';
   h+='<div class="heat heat-lg" id="ptHeat"></div><div class="legend"><span><i style="background:#3FC28A"></i>aula</span><span><i style="background:#4F8DEF"></i>reposição</span><span><i style="background:#6B7480"></i>treino sem personal</span><span><i style="background:#2A3038"></i>sem treino</span></div>';
-  h+='<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><div class="muted" style="flex:1;font-size:11px">Marque <b>Com personal</b> ao registrar o treino, ou toque num dia do calendário.</div></div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><div class="muted" style="flex:1;font-size:var(--fs-1)">Marque <b>Com personal</b> ao registrar o treino, ou toque num dia do calendário.</div></div>';
   box.innerHTML=h;
   // posição da aula dentro da sua semana (para distinguir reposição)
   const rank={};weeks.forEach(w=>w.days.forEach((k,i)=>rank[k]=i));
@@ -6056,12 +6170,12 @@ function renderTrainingCard(){
     const seg=document.createElement("div");seg.className="tseg "+cls+(isToday?" today":"")+(done?" done":"");
     seg.textContent=isPlantao(pl)?"Plant.":isRest(pl)?"Desc":isRegen(pl)?"Reg":((e&&e.type==="train"&&e.letter&&!isRegen(e.letter))?e.letter:pl);ring.appendChild(seg);}
   const e=trainEntry(date);
-  let h='<div style="font-size:13px">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
+  let h='<div style="font-size:var(--fs-3)">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
   if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":"treino "+esc(e.letter||"")+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker</span>':"");
   h+='</div>';
   const nw=nextWorkout(date);const nf=nextFicha(date);
-  if(nw)h+='<div class="muted" style="font-size:11px;margin-top:4px">Próximo dia de treino: <b>'+(isRegen(nw.letter)?"Regenerativo":esc(nw.letter))+'</b> em '+fmtD(nw.date+"T12:00:00")+'</div>';
-  if(nf&&(!nw||nf.date!==nw.date))h+='<div class="muted" style="font-size:11px;margin-top:2px">Próxima ficha: <b>'+esc(nf.letter)+'</b> em '+fmtD(nf.date+"T12:00:00")+'</div>';
+  if(nw)h+='<div class="muted" style="font-size:var(--fs-1);margin-top:4px">Próximo dia de treino: <b>'+(isRegen(nw.letter)?"Regenerativo":esc(nw.letter))+'</b> em '+fmtD(nw.date+"T12:00:00")+'</div>';
+  if(nf&&(!nw||nf.date!==nw.date))h+='<div class="muted" style="font-size:var(--fs-1);margin-top:2px">Próxima ficha: <b>'+esc(nf.letter)+'</b> em '+fmtD(nf.date+"T12:00:00")+'</div>';
   if(isRest(planned))h+='<div class="note ok" style="margin-top:8px">Descanso é parte do plano — registrar descanso conta como acerto.</div>';
   $("#trainToday").innerHTML=h;
   const act=$("#trainActions");act.innerHTML="";
@@ -6080,12 +6194,13 @@ function renderTrainingCard(){
   if(!isRest(planned)){const rb=document.createElement("button");rb.className="btn btn-ghost btn-sm";rb.style.cssText="width:100%;margin-top:8px";rb.textContent="Registrar descanso";rb.onclick=()=>logRest(date);act.appendChild(rb);}
   if(e){const cb=document.createElement("button");cb.className="btn btn-ghost btn-sm";cb.style.cssText="width:100%;margin-top:8px;color:var(--red)";cb.textContent="Limpar registro do dia";cb.onclick=()=>{delete db.training.log[date];save();refreshTD();toast("Registro removido");};act.appendChild(cb);}
 }
-function thisWeekTrain(){let t=0,r=0;const dow=new Date().getDay();for(let i=0;i<=dow;i++){const d=new Date();d.setDate(d.getDate()-i);const e=trainEntry(dkey(d));if(e){if(e.type==="train")t++;else r++;}}return t+"t · "+r+"d";}
+const diasSeg=n=>n===1?"1 dia seguido":n+" dias seguidos"; // F4.9: sequência sem emoji
+function thisWeekTrain(){let t=0,r=0;const dow=new Date().getDay();for(let i=0;i<=dow;i++){const d=new Date();d.setDate(d.getDate()-i);const e=trainEntry(dkey(d));if(e){if(e.type==="train")t++;else r++;}}return t+" · "+r;}
 function renderTrainScore(){
   if(!$("#trainScoreKpi"))return;
   const s4=windowScore(trainHit,28),s12=windowScore(trainHit,84);
-  setText("trainStreak","🔥 "+streakOf(k=>!!trainEntry(k))+"d seguidos");
-  $("#trainScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","no plano · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","no plano · 12 sem"],[thisWeekTrain(),"esta semana","font-size:13px"]);
+  setText("trainStreak",diasSeg(streakOf(k=>!!trainEntry(k))));
+  $("#trainScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","no plano · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","no plano · 12 sem"],[thisWeekTrain(),"treino · descanso (semana)","font-size:var(--fs-3)"]);
 }
 function buildHeat(id,colorFn,titleFn,click=true){
   const el=$(id);if(!el)return;el.innerHTML="";
@@ -6128,7 +6243,7 @@ function renderPulse(){
   const today=pulseCount(diaDate||todayInput());
   const avg=(days)=>{let s=0,c=0;for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=dkey(d);if(pulseLogged(k)){s+=pulseCount(k);c++;}}return c?(s/c):null;};
   const a4=avg(28);
-  setText("pulseStreak","🔥 "+streakOf(k=>pulseLogged(k)&&pulseCount(k)>=pulseBands().good)+"d ≥"+pulseBands().good);
+  setText("pulseStreak",diasSeg(streakOf(k=>pulseLogged(k)&&pulseCount(k)>=pulseBands().good))+" ≥ "+pulseBands().good);
   const {goal,ps,pc,hit}=protein28();
   $("#pulseKpi").innerHTML=kpi3([today+"/"+mealsN(),"pulsos hoje"],[pc?fmtV(ps/pc,0)+" g":"—","proteína/dia · 4 sem"],[pc&&goal?Math.round(hit/pc*100)+"%":(a4!=null?fmtN(a4,1):"—"),pc&&goal?"dias na meta · 4 sem":"pulsos/dia · 4 sem"]);
 }
@@ -6140,7 +6255,7 @@ function renderPulseHeat(){
 function renderDietScore(){
   if(!$("#dietScoreKpi"))return;
   const s4=windowScore(dietScore,28),s12=windowScore(dietScore,84);
-  setText("dietStreak","🔥 "+streakOf(k=>!!dietEntry(k))+"d seguidos");
+  setText("dietStreak",diasSeg(streakOf(k=>!!dietEntry(k))));
   $("#dietScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","adesão · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","adesão · 12 sem"],[s4.c,"dias reg. · 4 sem"]);
 }
 function renderDietHeat(){buildHeat("#dietHeat",(k)=>{const s=dietScore(k);if(s==null)return null;return s>=1?HEAT.high:s>=.5?HEAT.mid:HEAT.low;},(k)=>{const e=dietEntry(k);return fmtD(k+"T12:00:00")+(e&&e.status?" · "+e.status:"");});}
@@ -6164,7 +6279,7 @@ function renderAdhResult(){
 function renderRitual(){
   if(!$("#ritualBox"))return;
   const k=todayInput();const pl=plannedFor(k);const te=trainEntry(k),de=dietEntry(k);
-  setText("ritualStreak","🔥 "+streakOf(x=>trainEntry(x)&&dietEntry(x))+"d");
+  setText("ritualStreak",diasSeg(streakOf(x=>trainEntry(x)&&dietEntry(x))));
   const box=$("#ritualBox");box.innerHTML="";
   const r1=document.createElement("div");r1.style.cssText="display:flex;gap:8px";
   if(te){const s=document.createElement("span");s.className="tribtn on-good";s.style.flex="1";s.textContent="Treino: "+(te.type==="rest"?(isPlantao(pl)?"plantão ✓":"descanso ✓"):(te.letter||"")+" ✓");r1.appendChild(s);}
@@ -6183,9 +6298,9 @@ function renderTrainCfg(){
 }
 function renderTrainPreview(){
   const el=$("#trPreview");if(!el)return;
-  let h='<div class="muted" style="font-size:11px;margin-bottom:5px">Próximos 7 dias — use ◀ ▶ até "hoje" bater com o treino real:</div><div style="display:flex;gap:5px;flex-wrap:wrap">';
+  let h='<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Próximos 7 dias — use "Voltar ficha" / "Avançar ficha" até "hoje" bater com o treino real:</div><div style="display:flex;gap:5px;flex-wrap:wrap">';
   for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const k=dkey(d);const pl=plannedFor(k);const t=i===0;
-    h+='<div class="tseg '+(isRest(pl)?"rest":isRegen(pl)?"regen":"train")+(t?" today":"")+'" style="flex:0 0 auto;min-width:46px;font-size:12px;padding:6px 4px">'+esc(segLabel(pl))+'<div style="font-size:11px;font-weight:400;color:var(--muted);margin-top:2px">'+(t?"hoje":fmtD(k+"T12:00:00").slice(0,5))+'</div></div>';}
+    h+='<div class="tseg '+(isRest(pl)?"rest":isRegen(pl)?"regen":"train")+(t?" today":"")+'" style="flex:0 0 auto;min-width:46px;font-size:var(--fs-2);padding:6px 4px">'+esc(segLabel(pl))+'<div style="font-size:var(--fs-1);font-weight:400;color:var(--muted);margin-top:2px">'+(t?"hoje":fmtD(k+"T12:00:00").slice(0,5))+'</div></div>';}
   h+='</div>';el.innerHTML=h;
 }
 function saveTrainPattern(){
@@ -6265,7 +6380,7 @@ function renderRefEditor(){
   Object.keys(REF_LBL).forEach(k=>{
     const r=refs[k]||[null,null];
     const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;margin-bottom:7px";
-    row.innerHTML=`<span style="flex:1;font-size:12px">${REF_LBL[k]}</span>
+    row.innerHTML=`<span style="flex:1;font-size:var(--fs-2)">${REF_LBL[k]}</span>
       <input data-k="${k}" data-i="0" type="text" inputmode="decimal" class="num" placeholder="mín" value="${r[0]??""}" style="width:84px;padding:7px">
       <input data-k="${k}" data-i="1" type="text" inputmode="decimal" class="num" placeholder="máx" value="${r[1]??""}" style="width:84px;padding:7px">`;
     el.appendChild(row);
@@ -6313,7 +6428,7 @@ function renderSnapList(){
     const s=snapSummary(m.slot);
     const sub=s?`${s.inj} aplic. · ${s.glp} GLP-1 · ${s.labs} exames · ${s.dias} dias`:"conteúdo indisponível";
     const row=document.createElement("div");row.className="log-item";
-    row.innerHTML=`<div class="log-main"><div class="t" style="font-size:13px">${new Date(m.ts).toLocaleString("pt-BR")}${m.label?` <span class="tag" style="color:var(--amber);border-color:var(--amber)">${m.label}</span>`:""}</div><div class="s">${sub}</div></div>
+    row.innerHTML=`<div class="log-main"><div class="t" style="font-size:var(--fs-3)">${new Date(m.ts).toLocaleString("pt-BR")}${m.label?` <span class="tag" style="color:var(--amber);border-color:var(--amber)">${m.label}</span>`:""}</div><div class="s">${sub}</div></div>
       <button class="btn-ghost btn-sm" style="padding:6px 12px">Restaurar</button>`;
     row.querySelector("button").onclick=()=>{
       const c=snapSummary(m.slot);

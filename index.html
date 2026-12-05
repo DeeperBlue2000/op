@@ -598,12 +598,14 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <label>Qualidade</label>
     <div class="scale" id="slpQ"></div>
     <div class="scale-row"><div class="cap"><span>1 · péssimo</span><span>restaurador · 5</span></div></div>
+    <details id="slpWatch" style="margin-top:10px"><summary>Relógio <span class="hint" id="slpWatchSum"></span></summary>
     <div class="grid3" style="margin-top:10px">
       <div class="field"><label>FC média (bpm)</label><input id="slpHr" type="text" inputmode="numeric" class="num" placeholder="relógio"></div>
       <div class="field"><label>FC mín. (bpm)</label><input id="slpHrMin" type="text" inputmode="numeric" class="num" placeholder="relógio"></div>
-      <div class="field"><label>HRV (ms)</label><input id="slpHrv" type="text" inputmode="numeric" class="num" placeholder="relógio"></div>
+      <div class="field"><label>HRV (ms)</label><input id="slpHrv" type="text" inputmode="decimal" class="num" placeholder="relógio"></div>
     </div>
-    <div class="muted" style="font-size:var(--fs-1);margin:-6px 0 10px">Samsung Health › Sono › noite de hoje. Opcional.</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:-6px 0 10px">Vem da importação do relógio (Saúde › Cardio › Importar relógio). Corrija aqui só se precisar.</div>
+    </details>
     <button class="btn btn-ghost" id="slpSave">Salvar sono</button>
     <div class="note" id="slpAvg" style="display:none"></div>
   </div>
@@ -1037,12 +1039,17 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="card" data-sec="cardio">
-    <h2>FC e HRV no sono <span class="hint" id="nsHint"></span> <span class="help" data-note-id="helpNS" data-help-title="FC e HRV no sono">?</span></h2>
+    <h2>Sono no relógio <span class="hint" id="nsHint"></span> <span class="help" data-note-id="helpNS" data-help-title="Sono no relógio">?</span></h2>
+    <div class="seg" id="nsMode" style="margin:0 0 10px" role="tablist" aria-label="O que o gráfico mostra"><button type="button" data-k="hr" class="on">FC e HRV</button><button type="button" data-k="o2">Oxigênio</button></div>
     <div class="kpi" id="nsKpi"></div>
     <div id="nsStatus"></div>
     <div class="chart-wrap" style="margin-top:12px"><canvas id="chNightHr"></canvas></div>
-    <div class="muted" style="font-size:var(--fs-1);margin-top:8px">Registro no Diário › Sono (valores do Samsung Health).</div>
-    <template class="help-src" id="helpNS">Frequência cardíaca e variabilidade (HRV) medidas pelo relógio durante o sono — o momento mais estável do dia para ler o sistema nervoso autônomo. A <b>HRV não tem faixa universal</b>: varia muito entre pessoas, então o app compara a média dos últimos 7 dias com a <b>sua linha de base</b> (noites dos 60 dias anteriores; precisa de ≥ 14). HRV 7d abaixo da base − 1 desvio-padrão ou FC 7d acima da base + 1 DP = recuperação reduzida (treino pesado, álcool, doença, sono curto, estimulantes, mudança de dose). FC média no sono ≥ 70 bpm entra como sinal âmbar no painel de risco CV (≥ 80 vermelho). Use sempre o mesmo relógio e o mesmo número do app — trocar de aparelho muda a escala. Ferramenta de leitura — decisões com seu médico.</template>
+    <div class="lab-imp" style="margin:12px 0 0"><button class="btn-ghost" id="btnSonoImp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar relógio</button><span class="help" data-note-id="helpSonoImp" data-help-title="Importar relógio">?</span></div>
+    <input type="file" id="fileSono" accept=".json,.txt,application/json,text/plain" style="display:none">
+    <div id="sonoImpBox" style="margin-top:10px"></div>
+    <div class="muted" style="font-size:var(--fs-1);margin-top:8px" id="nsSrc">Importe o pacote do Samsung Health ou digite no Diário › Sono.</div>
+    <template class="help-src" id="helpSonoImp">Importa o sono do relógio a partir do pacote "Baixar dados pessoais" do Samsung Health. No celular: Samsung Health › Configurações › Baixar dados pessoais; a pasta vai pelo cabo para <b>laudos/samsung/</b> e o Claude Code (skill laudo-control) gera o arquivo <b>laudos/sono_AAAA-MM-DD.json</b>. Aqui você escolhe o arquivo e confere antes de gravar.<br><br><b>Regra da noite:</b> o dia é o dia em que você acorda; pedaços a até 60 min um do outro viram um bloco; o que começa das 18h às 10h é noite, das 10h às 18h é cochilo. As horas são os minutos dormidos da noite, não "acordou − deitou".<br><br><b>O que vence:</b> horas e horários que você digitou ficam; dia vazio ou que já veio do relógio é atualizado. FC e HRV do relógio substituem o que estiver diferente (dá para desmarcar na conferência), para a linha de base sair sempre da mesma conta. SpO2 e cochilo só vêm do relógio. Um desfazer volta tudo.</template>
+    <template class="help-src" id="helpNS">Frequência cardíaca e variabilidade (HRV) medidas pelo relógio durante o sono — o momento mais estável do dia para ler o sistema nervoso autônomo. A <b>HRV não tem faixa universal</b>: varia muito entre pessoas, então o app compara a média dos últimos 7 dias com a <b>sua linha de base</b> (noites dos 60 dias anteriores; precisa de ≥ 14). HRV 7d abaixo da base − 1 desvio-padrão ou FC 7d acima da base + 1 DP = recuperação reduzida (treino pesado, álcool, doença, sono curto, estimulantes, mudança de dose). FC média no sono ≥ 70 bpm entra como sinal âmbar no painel de risco CV (≥ 80 vermelho). Use sempre o mesmo relógio e o mesmo número do app — trocar de aparelho muda a escala.<br><br><b>Oxigênio:</b> a SpO2 mínima de cada noite, medida pelo sensor de pulso, com a linha do corte (90%, em Mais › Dados › Configurações). O sinal âmbar aparece no painel de risco CV quando, nas últimas 14 noites (pelo menos 7 medidas), a mínima ficou abaixo do corte na parte configurada delas (padrão metade). O sensor de pulso é uma estimativa, sem validade de oximetria nem de polissonografia: serve como tendência para levar à consulta, nunca como diagnóstico. Ferramenta de leitura — decisões com seu médico.</template>
   </div>
 
   <div class="card" data-sec="exames">
@@ -1176,6 +1183,8 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Albumina padrão (g/dL)</label><input id="setAlb" type="text" inputmode="decimal" class="num" value="4.3"></div>
       <div class="field"><label>Meta PA casa · sist. (abaixo de)</label><input id="setBpS" type="text" inputmode="numeric" class="num" value="130"></div>
       <div class="field"><label>Meta PA casa · diast. (abaixo de)</label><input id="setBpD" type="text" inputmode="numeric" class="num" value="80"></div>
+      <div class="field"><label>SpO2 no sono · mínima abaixo de (%)</label><input id="setO2Cut" type="text" inputmode="numeric" class="num" value="90"></div>
+      <div class="field"><label>SpO2 · sinal com noites abaixo (%)</label><input id="setO2Share" type="text" inputmode="numeric" class="num" value="50"></div>
       <div class="field"><label>Doação · intervalo mínimo (dias)</label><input id="setDonMin" type="text" inputmode="numeric" class="num" value="60"></div>
       <div class="field"><label>Doação · máximo em 12 meses</label><input id="setDonMax" type="text" inputmode="numeric" class="num" value="4"></div>
       <div class="field wide"><label>Categoria de risco CV (definida pelo cardiologista)</label><select id="setCvRisk"><option value="">não definida</option><option value="baixo">baixo · LDL &lt; 115</option><option value="intermediario">intermediário · LDL &lt; 100</option><option value="alto">alto · LDL &lt; 70</option><option value="muitoAlto">muito alto · LDL &lt; 50</option><option value="extremo">extremo · LDL &lt; 40</option></select></div>
@@ -1251,7 +1260,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.46</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.50</div>
 </section>
 
 </main>
@@ -2144,6 +2153,123 @@ function trackerLogPatch(log,sessoes,desde){
   }
   return Object.assign({log:out},ch);
 }
+
+// ---------- Sono do relógio (Samsung Health, v6.47) ----------
+// Arquivo da skill laudo-control (scripts/samsung.mjs, a partir do pacote "Baixar dados pessoais"): {formato:"control-sono",
+//  versao:1, gerado, fonte:{app, desde}, noites:[{dia, deitar?, acordar?, min?, cochilo?, fc?, fcMin?, hrv?, spo2?, spo2Min?,
+//  spo2Baixo?}]}. dia = o dia em que se acorda; min/cochilo em minutos dormidos; hrv = RMSSD (ms); spo2Baixo em segundos < 90%.
+// A regra da noite fica aqui (a skill a usa pelo app.mjs): pedaços a até SLEEP_RULE.gap min viram um bloco; bloco que começa
+// de night[0] h (dia anterior) até night[1] h é noite do dia, o que começa de night[1] h a night[0] h é cochilo.
+const SONO_FMT=1;
+const SLEEP_RULE={gap:60,night:[18,10],minCov:50,hrN:30,hrvN:10};
+// "AAAA-MM-DD HH:MM[:SS]" (hora de parede) → ms como se fosse UTC; o contrário em shKey. Não depende do fuso da máquina.
+function shMs(s){const m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):NaN;}
+function shKey(ms){const d=new Date(ms),z=x=>String(x).padStart(2,"0");return d.getUTCFullYear()+"-"+z(d.getUTCMonth()+1)+"-"+z(d.getUTCDate())+"T"+z(d.getUTCHours())+":"+z(d.getUTCMinutes());}
+// "UTC-0300" → −180 (min); vazio ou ilegível → null.
+function shOffset(s){const m=String(s||"").match(/^UTC([+-])(\d{2}):?(\d{2})$/);return m?(m[1]==="-"?-1:1)*(+m[2]*60+ +m[3]):null;}
+// Horário UTC do Samsung + time_offset → hora local "AAAA-MM-DDTHH:MM".
+function shLocal(utc,off){const t=shMs(utc),o=shOffset(off);return isNaN(t)?null:shKey(t+(o==null?0:o)*60000);}
+// sess: [{a, b ("AAAA-MM-DDTHH:MM", hora local), min (minutos dormidos; ausente ou 0, como nos registros antigos = b − a)}] →
+// [{dia, deitar?, acordar?, min?, cochilo, blocos:[{a, b, min, noite}]}] por dia. Sessões que se sobrepõem (celular e relógio
+// na mesma noite) somam só a parte nova, na proporção do tempo.
+function sleepNights(sess,rule){
+  const R=Object.assign({},SLEEP_RULE,rule||{}),G=R.gap*60000;
+  const S=(sess||[]).map(s=>{const a=shMs(s&&s.a),b=shMs(s&&s.b);if(isNaN(a)||isNaN(b)||b<=a)return null;
+      const span=(b-a)/60000,m=s.min==null||s.min===""||!(+s.min>0)?span:Math.min(+s.min,span);return {a,b,min:m};})
+    .filter(Boolean).sort((x,y)=>x.a-y.a||y.b-x.b);
+  const B=[];
+  for(const s of S){const c=B[B.length-1];
+    if(c&&s.a-c.b<=G){if(s.b>c.b){c.min+=s.a>=c.b?s.min:s.min*(s.b-c.b)/(s.b-s.a);c.b=s.b;}}
+    else B.push({a:s.a,b:s.b,min:s.min});}
+  const D={};
+  for(const k of B){const h=new Date(k.a).getUTCHours(),noite=h>=R.night[0]||h<R.night[1];
+    const dia=shKey(k.a+(h>=R.night[0]?864e5:0)).slice(0,10);
+    (D[dia]=D[dia]||[]).push({a:shKey(k.a),b:shKey(k.b),min:Math.round(k.min),noite});}
+  return Object.keys(D).sort().map(dia=>{const bl=D[dia],n=bl.filter(x=>x.noite),o={dia};
+    if(n.length){o.deitar=n[0].a.slice(11);o.acordar=n[n.length-1].b.slice(11);o.min=n.reduce((s,x)=>s+x.min,0);}
+    o.cochilo=bl.filter(x=>!x.noite).reduce((s,x)=>s+x.min,0);o.blocos=bl;return o;});
+}
+// Sinais da noite dentro dos blocos de noite. ser: {hr:[[ms,bpm]], hrv:[[ms,rmssd]]} (ms = hora local como em shMs, em ordem),
+// spo2:[{a, b (ms), mean, min, low (s < 90%), cov (%)}] (uma por sessão do relógio). → {fc?, fcMin?, hrv?, spo2?, spo2Min?, spo2Baixo?}
+// FC precisa de SLEEP_RULE.hrN minutos e HRV de hrvN janelas; SpO2 só de sessão com início dentro da noite e cobertura ≥ minCov
+// (cov null = o relógio não informou, como antes de 2026: entra).
+function sleepVitals(blocos,ser,rule){
+  const R=Object.assign({},SLEEP_RULE,rule||{}),W=(blocos||[]).filter(x=>x.noite).map(x=>[shMs(x.a),shMs(x.b)]),out={};
+  if(!W.length)return out;
+  const lo=a=>{let l=0,h=a.length;return t=>{l=0;h=a.length;while(l<h){const m=(l+h)>>1;if(a[m][0]<t)l=m+1;else h=m;}return l;};};
+  const take=(arr,ok)=>{const v=[];if(!Array.isArray(arr))return v;const f=lo(arr);
+    for(const [a,b] of W)for(let i=f(a);i<arr.length&&arr[i][0]<b;i++){const x=+arr[i][1];if(ok(x))v.push(x);}return v;};
+  const hr=take(ser&&ser.hr,x=>x>=25&&x<=220);
+  if(hr.length>=R.hrN){out.fc=Math.round(hr.reduce((s,x)=>s+x,0)/hr.length);out.fcMin=Math.round(Math.min(...hr));}
+  const hv=take(ser&&ser.hrv,x=>x>0&&x<300);
+  if(hv.length>=R.hrvN)out.hrv=Math.round(hv.reduce((s,x)=>s+x,0)/hv.length*10)/10;
+  const sp=((ser&&ser.spo2)||[]).filter(s=>s&&(s.cov==null||+s.cov>=R.minCov)&&+s.b>+s.a&&W.some(([a,b])=>s.a>=a&&s.a<b)&&+s.mean>=50&&+s.mean<=100&&+s.min>=50&&+s.min<=100);
+  if(sp.length){const w=sp.reduce((s,x)=>s+(x.b-x.a),0);
+    out.spo2=Math.round(sp.reduce((s,x)=>s+x.mean*(x.b-x.a),0)/w);out.spo2Min=Math.min(...sp.map(x=>+x.min));
+    out.spo2Baixo=sp.reduce((s,x)=>s+(+x.low>0?Math.round(+x.low):0),0);}
+  return out;
+}
+// Arquivo control-sono → {err:"formato"|"versao"|"vazio"} ou {err:null, app, desde, noites:[{dia, vals:{sleepH, sleepBed,
+// sleepWake, sleepNap, sleepHr, sleepHrMin, sleepHrv, sleepSpo2, sleepSpo2Min, sleepSpo2Low}}], bad:[{dia, why:"data"|"valor"|"dup"}]}.
+// Só entram os campos presentes e plausíveis; sleepH em quartos de hora, como o Diário. hoje: dia no futuro é erro.
+function parseSono(j,hoje){
+  if(!j||typeof j!=="object"||Array.isArray(j)||j.formato!=="control-sono")return {err:"formato"};
+  if(!(+j.versao>=1&&+j.versao<=SONO_FMT))return {err:"versao"};
+  if(!Array.isArray(j.noites)||!j.noites.length)return {err:"vazio"};
+  const noites=[],bad=[],seen={},hm=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(s||""));
+  const num=(v,lo,hi,int)=>{if(v==null||v==="")return undefined;const x=+v;return isFinite(x)&&x>=lo&&x<=hi&&(!int||Number.isInteger(x))?x:null;};
+  j.noites.forEach(n=>{
+    const dia=n&&typeof n==="object"?String(n.dia||""):"";
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(dia)||isNaN(shMs(dia+" 12:00"))||shKey(shMs(dia+" 12:00")).slice(0,10)!==dia||(hoje&&dia>hoje))return bad.push({dia,why:"data"});
+    if(seen[dia])return bad.push({dia,why:"dup"});seen[dia]=1;
+    const f={min:num(n.min,0,1440,true),cochilo:num(n.cochilo,0,1440,true),fc:num(n.fc,25,220,true),fcMin:num(n.fcMin,25,220,true),
+      hrv:num(n.hrv,1,300),spo2:num(n.spo2,50,100,true),spo2Min:num(n.spo2Min,50,100,true),spo2Baixo:num(n.spo2Baixo,0,86400,true)};
+    const hBad=(n.deitar!=null&&!hm(n.deitar))||(n.acordar!=null&&!hm(n.acordar));
+    if(hBad||Object.values(f).some(v=>v===null)||(f.fc!==undefined&&f.fcMin!==undefined&&f.fcMin>f.fc)||(f.spo2!==undefined&&f.spo2Min!==undefined&&f.spo2Min>f.spo2))return bad.push({dia,why:"valor"});
+    const v={},put=(k,x)=>{if(x!==undefined&&x!=null)v[k]=x;};
+    if(f.min!==undefined&&f.min>0)put("sleepH",Math.round(f.min/15)/4);
+    put("sleepBed",n.deitar);put("sleepWake",n.acordar);put("sleepNap",f.cochilo);put("sleepHr",f.fc);put("sleepHrMin",f.fcMin);
+    put("sleepHrv",f.hrv);put("sleepSpo2",f.spo2);put("sleepSpo2Min",f.spo2Min);put("sleepSpo2Low",f.spo2Baixo);
+    noites.push({dia,vals:v});});
+  noites.sort((a,b)=>a.dia.localeCompare(b.dia));
+  const fo=j.fonte&&typeof j.fonte==="object"?j.fonte:{};
+  return {err:null,app:fo.app?String(fo.app):"",desde:fo.desde?String(fo.desde):"",noites,bad};
+}
+// Importação do sono (v6.50): o que gravar em cada dia do Diário. daily = db.daily; noites = parseSono(…).noites; opt.vit: o relógio
+// substitui FC e HRV diferentes do registrado (padrão sim). Horas e horários digitados vencem: só são trocados em dia vazio ou que
+// veio do relógio (sleepSrc:"relogio"). SpO2 e cochilo só existem no relógio e sempre entram.
+// → {set:{dia:{campo:valor}}, novos, atualiza, iguais (contagens de dias), manual:[dia], diff:[{dia, k, old, nv}]}
+const SONO_SLEEP_K=["sleepH","sleepBed","sleepWake"],SONO_VIT_K=["sleepHr","sleepHrMin","sleepHrv"],SONO_ONLY_K=["sleepNap","sleepSpo2","sleepSpo2Min","sleepSpo2Low"];
+function sonoPlan(daily,noites,opt){
+  const vit=!opt||opt.vit!==false,out={set:{},novos:0,atualiza:0,iguais:0,manual:[],diff:[]};
+  const hasSleep=d=>!!d&&[...SONO_SLEEP_K,...SONO_VIT_K,...SONO_ONLY_K,"sleepQ"].some(k=>d[k]!=null&&d[k]!=="");
+  for(const n of noites||[]){
+    const d=(daily||{})[n.dia]||null,v=n.vals||{},set={};
+    const man=!!d&&d.sleepSrc!=="relogio"&&SONO_SLEEP_K.some(k=>d[k]!=null&&d[k]!=="");
+    if(man){if(SONO_SLEEP_K.some(k=>v[k]!=null&&v[k]!==d[k]))out.manual.push(n.dia);}
+    else{SONO_SLEEP_K.forEach(k=>{if(v[k]!=null&&(!d||d[k]!==v[k]))set[k]=v[k];});
+      if(SONO_SLEEP_K.some(k=>v[k]!=null)&&(!d||d.sleepSrc!=="relogio"))set.sleepSrc="relogio";}
+    SONO_VIT_K.forEach(k=>{if(v[k]==null)return;const o=d?d[k]:null;
+      if(o==null||o==="")set[k]=v[k];else if(o!==v[k]){out.diff.push({dia:n.dia,k,old:o,nv:v[k]});if(vit)set[k]=v[k];}});
+    SONO_ONLY_K.forEach(k=>{if(v[k]!=null&&(!d||d[k]!==v[k]))set[k]=v[k];});
+    if(Object.keys(set).length){out.set[n.dia]=set;if(hasSleep(d))out.atualiza++;else out.novos++;}else out.iguais++;
+  }
+  return out;
+}
+// Oxigênio no sono (v6.50): noites dos últimos `days` dias até hoje (inclusive) com SpO2 mínima. cfg = settings.spo2
+// ({cut: % abaixo do qual a mínima conta, share: % das noites para o sinal}). O sinal pede ao menos metade das noites medidas.
+// → null sem noite, ou {n, nLow, medMin (mediana das 7 últimas mínimas), medLow (mediana dos segundos < 90% nas noites do
+//   período), sig (0|1), cut, days}
+function spo2Night(daily,today,cfg,days=14){
+  const cut=cfg&&+cfg.cut>0?+cfg.cut:90,share=cfg&&+cfg.share>0?+cfg.share:50,lo=addDaysKey(today,-(days-1));
+  const ks=Object.keys(daily||{}).filter(k=>k>=lo&&k<=today&&daily[k]&&daily[k].sleepSpo2Min!=null).sort();
+  if(!ks.length)return null;
+  const med=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+  const mins=ks.map(k=>+daily[k].sleepSpo2Min),lows=ks.map(k=>daily[k].sleepSpo2Low).filter(x=>x!=null).map(Number);
+  const nLow=mins.filter(x=>x<cut).length;
+  return {n:ks.length,nLow,medMin:med(mins.slice(-7)),medLow:lows.length?med(lows):null,
+    sig:ks.length>=Math.ceil(days/2)&&nLow/ks.length*100>=share?1:0,cut,days};
+}
 </script>
 <script>
 "use strict";
@@ -2668,7 +2794,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.46";
+const APP_VERSION="6.50";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2707,7 +2833,7 @@ function fresh(){
     drugs:DEFAULT_DRUGS.map(d=>({...d})),suppSchedule:sched,glp1Drugs:DEFAULT_GLP1.map(d=>({...d})),
     labMarkers:[],changes:[],mrpa:[],consults:[],suppVersions:[{id:"v0",date:todayInput(),base:true,schedule:JSON.parse(JSON.stringify(sched))}],
     settings:{warnDays:5,cycleMode:true,currentPhase:"Hipertrofia 2026-Q2",currentPhaseType:"blast",refs:JSON.parse(JSON.stringify(DEFAULT_REFS)),refsRev:REFS_REV,waterTarget:4000,examDays:120,bioDays:30,bpDays:30,palRev:PAL_REV,heightCm:176,albumin:4.3,
-      birthDate:null,inbodyOnly:false,bpTarget:{sys:130,dia:80},cvRisk:null,labRepairSkip:[],
+      birthDate:null,inbodyOnly:false,bpTarget:{sys:130,dia:80},spo2:{cut:90,share:50},cvRisk:null,labRepairSkip:[],
       protein:{perKg:2.0,pulseG:30},mealPlan:JSON.parse(JSON.stringify(DEFAULT_MEALPLAN)),suppRules:JSON.parse(JSON.stringify(DEFAULT_SUPP_RULES)),
       mrpaProto:"7x2",consultQ:{endo:"",cardio:"",andro:""},donation:{minDays:60,maxYear:4},chgSkip:[],
       goals:{weight:null,bf:null,lean:null,fat:null,deadline:null,basis:null},
@@ -2738,6 +2864,7 @@ function migrate(r){
   if(s.birthDate===undefined)s.birthDate=null;
   if(s.inbodyOnly==null)s.inbodyOnly=false;
   if(!s.bpTarget||!s.bpTarget.sys||!s.bpTarget.dia)s.bpTarget={sys:130,dia:80};
+  if(!s.spo2||!(s.spo2.cut>0)||!(s.spo2.share>0))s.spo2={cut:90,share:50};   // v6.50: SpO2 no sono (corte e % das noites)
   if(s.albumin==null)s.albumin=4.3;
   if(!s.personal)s.personal={enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0};
   if(s.personal.initial==null)s.personal.initial=0;
@@ -3337,15 +3464,21 @@ function lastSleepTimes(before){
   const k=Object.keys(db.daily||{}).filter(x=>x<before&&db.daily[x].sleepBed&&db.daily[x].sleepWake).sort().pop();
   return k?{bed:db.daily[k].sleepBed,wake:db.daily[k].sleepWake}:null;
 }
+// v6.50 (H5): média das noites com sono nos últimos `days` dias até hoje → {n, night (h), day (h com cochilos)} ou null.
+function sleepHoursAvg(days){const lo=dkey(addDays(today12(),-(days-1))),t=todayInput(),D=db.daily||{};
+  const ks=Object.keys(D).filter(k=>k>=lo&&k<=t&&D[k]&&D[k].sleepH!=null);if(!ks.length)return null;
+  return {n:ks.length,night:ks.reduce((s,k)=>s+D[k].sleepH,0)/ks.length,day:ks.reduce((s,k)=>s+D[k].sleepH+(D[k].sleepNap||0)/60,0)/ks.length};}
 function syncSleepHours(){const h=sleepHours($("#slpBed").value,$("#slpWake").value);if(h!=null)$("#slpH").value=h;}
 $("#slpBed").onchange=syncSleepHours;$("#slpWake").onchange=syncSleepHours;
 function renderSleep(){
   const d=curDay(false);
-  const sh=(d.sleepH!=null)?("✓ "+d.sleepH+"h"+(d.sleepQ?" · Q"+d.sleepQ:"")):(d.sleepQ?("✓ Q"+d.sleepQ):"");
-  setText("slpHint",d.sleepHrv!=null?(sh?sh+" · HRV "+d.sleepHrv:"✓ HRV "+d.sleepHrv):(sh||"noite anterior"));
+  const dec=v=>String(v).replace(".",","),sh=(d.sleepH!=null)?("✓ "+dec(d.sleepH)+"h"+(d.sleepQ?" · Q"+d.sleepQ:"")):(d.sleepQ?("✓ Q"+d.sleepQ):"");
+  setText("slpHint",d.sleepHrv!=null?(sh?sh+" · HRV "+dec(d.sleepHrv):"✓ HRV "+dec(d.sleepHrv)):(sh||"noite anterior"));
   $("#slpH").value=d.sleepH!=null?d.sleepH:"";
   $("#slpBed").value=d.sleepBed||"";$("#slpWake").value=d.sleepWake||"";
   $("#slpHr").value=d.sleepHr??"";$("#slpHrMin").value=d.sleepHrMin??"";$("#slpHrv").value=d.sleepHrv??"";
+  {const w=[d.sleepHr!=null?"FC "+d.sleepHr+(d.sleepHrMin!=null?"/"+d.sleepHrMin:""):"",d.sleepHrv!=null?"HRV "+fmtN(d.sleepHrv,1):"",d.sleepSpo2Min!=null?"SpO2 mín. "+d.sleepSpo2Min+"%":"",d.sleepNap?"cochilo "+fmtN(d.sleepNap/60,1)+"h":""].filter(Boolean);
+   setText("slpWatchSum",w.length?w.join(" · ")+(d.sleepSrc==="relogio"?" · importado":""):"sem dado");}
   // Dia sem registro: sugere os horários da última noite registrada (só grava se você salvar)
   const sug=(d.sleepH==null&&!d.sleepBed&&!d.sleepWake)?lastSleepTimes(diaDate):null;
   if(sug){$("#slpBed").value=sug.bed;$("#slpWake").value=sug.wake;syncSleepHours();}
@@ -3353,19 +3486,22 @@ function renderSleep(){
   $$("#slpQ button").forEach(b=>b.classList.toggle("on",+b.dataset.v===d.sleepQ));
   const ks=Object.keys(db.daily||{}).filter(k=>db.daily[k].sleepH!=null).sort().slice(-7);
   const box=$("#slpAvg");
-  if(ks.length){const avg=ks.reduce((s,k)=>s+db.daily[k].sleepH,0)/ks.length;
+  if(ks.length){const avg=ks.reduce((s,k)=>s+db.daily[k].sleepH,0)/ks.length,avgD=ks.reduce((s,k)=>s+db.daily[k].sleepH+(db.daily[k].sleepNap||0)/60,0)/ks.length;
     box.style.display="block";box.className="note"+(avg<7?" warn":" ok");
-    box.textContent=`Média ${ks.length} noite(s): ${fmtN(avg,1)}h`+(avg<7?" — abaixo de 7h impacta eixo GH/IGF-1 e recuperação.":" — bom para recuperação.");
+    box.textContent=`Média ${ks.length} noite(s): ${fmtN(avg,1)}h`+(avgD>avg+0.05?` · ${fmtN(avgD,1)}h com cochilos`:"")+(avg<7?" — abaixo de 7h impacta eixo GH/IGF-1 e recuperação.":" — bom para recuperação.");
   }else box.style.display="none";
 }
 $("#slpSave").onclick=()=>{
   let h=parseFloat($("#slpH").value);if(isNaN(h)){const c=sleepHours($("#slpBed").value,$("#slpWake").value);if(c!=null)h=c;}
   const on=$("#slpQ button.on");const q=on?+on.dataset.v:null;
   const int=id=>{const v=parseInt($(id).value,10);return isNaN(v)?null:v;};
-  const hr=int("#slpHr"),hrMin=int("#slpHrMin"),hrv=int("#slpHrv");
+  const hr=int("#slpHr"),hrMin=int("#slpHrMin"),hrvF=parseFloat($("#slpHrv").value),hrv=isNaN(hrvF)?null:Math.round(hrvF*10)/10;
   if(isNaN(h)&&q==null&&hr==null&&hrMin==null&&hrv==null)return toast("Informe horas, qualidade ou FC/HRV");
   if([hr,hrMin].some(v=>v!=null&&(v<25||v>200))||(hrv!=null&&(hrv<1||hrv>400)))return toast("FC/HRV fora da faixa plausível");
-  const d=curDay(true);d.sleepH=isNaN(h)?null:h;d.sleepBed=$("#slpBed").value||null;d.sleepWake=$("#slpWake").value||null;d.sleepQ=q;
+  const d=curDay(true),nh=isNaN(h)?null:h,nb=$("#slpBed").value||null,nw=$("#slpWake").value||null;
+  // v6.50: mudou horas ou horários de uma noite importada → passa a valer o digitado (a próxima importação não troca).
+  if(d.sleepSrc==="relogio"&&(nh!==(d.sleepH??null)||nb!==(d.sleepBed||null)||nw!==(d.sleepWake||null)))delete d.sleepSrc;
+  d.sleepH=nh;d.sleepBed=nb;d.sleepWake=nw;d.sleepQ=q;
   d.sleepHr=hr;d.sleepHrMin=hrMin;d.sleepHrv=hrv;
   save();renderSleep();setCollap("#cardSono",true);refreshViews(["habitos","bio"]);toast("Sono salvo ✓");
 };
@@ -3549,10 +3685,12 @@ $("#addBlock").onclick=()=>{
 function renderDiaryChart(){
   const keys=Object.keys(db.daily||{}).filter(k=>db.daily[k]&&((db.daily[k].water||0)>0||db.daily[k].sleepH!=null)).sort().slice(-14);
   if(!keys.length)return clearCanvas("chDiary","Nenhum dia com sono ou água registrado.",goAct("Abrir o Diário","diario"));
-  const labels=keys.map(k=>fmtD(k+"T12:00:00"));
+  const labels=keys.map(k=>fmtD(k+"T12:00:00")),nap=keys.some(k=>db.daily[k].sleepNap>0);
+  // v6.50 (H5): com cochilo importado, a linha tracejada soma noite + cochilo (sono em 24 h).
+  const day24=nap?[{type:"line",label:"Sono 24 h",data:keys.map(k=>db.daily[k].sleepH!=null?+(db.daily[k].sleepH+(db.daily[k].sleepNap||0)/60).toFixed(2):null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:1.5,borderDash:[5,4],tension:.3,pointRadius:0,yAxisID:"y",spanGaps:true}]:[];
   mkChart("chDiary",{data:{labels,datasets:[
     {type:"bar",label:"Água (L)",data:keys.map(k=>+( (db.daily[k].water||0)/1000).toFixed(2)),backgroundColor:"rgba(96,165,250,.55)",yAxisID:"y1",borderRadius:5},
-    {type:"line",label:"Sono (h)",data:keys.map(k=>db.daily[k].sleepH??null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:2,tension:.3,pointRadius:3,yAxisID:"y",spanGaps:true}
+    {type:"line",label:nap?"Noite (h)":"Sono (h)",data:keys.map(k=>db.daily[k].sleepH??null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:2,tension:.3,pointRadius:3,yAxisID:"y",spanGaps:true},...day24
   ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,
     y:leftY("h",{beginAtZero:true}),
     y1:{position:"right",beginAtZero:true,ticks:{color:PAL.muted,font:{size:10,family:"IBM Plex Mono"}},grid:{drawOnChartArea:false},title:axisTitle("L")}}}});
@@ -4017,8 +4155,11 @@ function renderConsulta(){
     else if(bm)p+=`<div>Casa: ${bm.sys}/${bm.dia} (${bm.mode==="avg7"?"média de 7 dias, "+bm.n+" leituras":"1 leitura"}) · ${bm.cls.lbl} · ${bpTargetTxt()}</div>`;
     if(cons)p+=`<div>Consultório: ${cons.sys}/${cons.dia} em ${fmtD(cons.date)} · ${bpClass(cons.sys,cons.dia,"cons").lbl} (Diretriz 2025)</div>`;
     h+=csSection("Pressão arterial",p||'<div class="muted">Sem leituras.</div>');
-    const hr=nightStats("sleepHr"),hv=nightStats("sleepHrv");
-    h+=csSection("Sono (relógio)",hr||hv?`<div>${hr&&hr.avg7!=null?"FC média 7 noites "+fmtN(hr.avg7,0)+" bpm":""}${hv&&hv.avg7!=null?" · HRV 7d "+fmtN(hv.avg7,0)+" ms"+(hv.base!=null?" (sua base "+fmtN(hv.base,0)+" ± "+fmtN(hv.sd,0)+")":""):""}</div>`:'<div class="muted">Sem registros de sono.</div>');
+    const hr=nightStats("sleepHr"),hv=nightStats("sleepHrv"),o2=spo2Now(),hs=sleepHoursAvg(14);
+    const slp=[hr&&hr.avg7!=null?"FC média 7 noites "+fmtN(hr.avg7,0)+" bpm":"",hv&&hv.avg7!=null?"HRV 7d "+fmtN(hv.avg7,0)+" ms"+(hv.base!=null?" (sua base "+fmtN(hv.base,0)+" ± "+fmtN(hv.sd,0)+")":""):"",
+      hs?"sono "+fmtN(hs.night,1)+" h por noite"+(hs.day>hs.night+0.05?" ("+fmtN(hs.day,1)+" h com cochilos)":"")+" · "+hs.n+" noites":"",
+      o2?"SpO2 mínima abaixo de "+o2.cut+"% em "+o2.nLow+" de "+o2.n+" noites (14 dias, relógio)"+(o2.sig?" · tema para o médico":""):""].filter(Boolean);
+    h+=csSection("Sono (relógio)",slp.length?`<div>${slp.join(" · ")}</div>`:'<div class="muted">Sem registros de sono.</div>');
     h+=csSection("Exames · lipídios, coração e rim"+(db.settings.cvRisk?" (categoria de risco "+CV_RISK_LBL[db.settings.cvRisk]+")":" (categoria de risco não definida)"),csTable(CS_MARKERS.cardio));
     const stack=(db.suppSchedule||[]).flatMap(b=>b.items.filter(it=>BP_STACK_RE.test(it.name)).map(it=>it.name));
     h+=csSection("Suplementos com efeito pressórico em uso",stack.length?"<div>"+stack.map(esc).join(" · ")+"</div>":'<div class="muted">Nenhum no cronograma.</div>');
@@ -4829,7 +4970,7 @@ $("#fileLaudo").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)r
   r.onload=()=>{let j=null;try{j=JSON.parse(r.result);}catch(err){}if(!j)return toast("Arquivo inválido — não é um laudo do Control");impRoute(j);};r.readAsText(f);};
 // T9 (v6.10): os dois botões aceitam os dois arquivos — o formato decide a conferência (exames ou InBody).
 // v6.30: e o do medidor de pressão (control-pa) vai para Saúde › Cardio.
-function impRoute(j){if(j&&j.formato==="control-pa"){goView("bio:cardio");paImpLoad(j);}else if(j&&j.formato==="control-bio"){goView("bio:corpo");bioImpLoad(j);}else{if(j&&j.formato==="control-laudo")goView("bio:exames");laudoLoad(j);}}
+function impRoute(j){if(j&&j.formato==="control-sono"){goView("bio:cardio");sonoImpLoad(j);}else if(j&&j.formato==="control-pa"){goView("bio:cardio");paImpLoad(j);}else if(j&&j.formato==="control-bio"){goView("bio:corpo");bioImpLoad(j);}else{if(j&&j.formato==="control-laudo")goView("bio:exames");laudoLoad(j);}}
 // ---------- Em acompanhamento + catálogo — M1 (v5.40) ----------
 // Último valor de cada marcador acompanhado contra a meta pessoal (ou a faixa do laudo), em barra: faixa (verde),
 // meta (contorno âmbar), anterior (traço) e atual (ponto). Fora da meta/faixa primeiro, depois reteste vencido.
@@ -5686,12 +5827,22 @@ function nightStats(f){
   if(base.length>=14){st.base=mean(base);st.sd=Math.sqrt(base.reduce((s,x)=>s+(x.v-st.base)**2,0)/(base.length-1));}
   return st;
 }
+// v6.50 (H4): o card "Sono no relógio" alterna FC e HRV (como antes) e Oxigênio (SpO2 mínima por noite, spo2Night no calc).
+let nsMode="hr";
+const spo2Cfg=()=>db.settings.spo2||{cut:90,share:50};
+const spo2Now=()=>spo2Night(db.daily,todayInput(),spo2Cfg());
+const fmtLowS=s=>s==null?null:s<60?fmtN(s,0)+" s":fmtN(s/60,1)+" min";
 function renderNightHr(){
   if(!$("#nsKpi"))return;
+  $$("#nsMode button").forEach(b=>b.classList.toggle("on",b.dataset.k===nsMode));
+  const src=Object.keys(db.daily||{}).filter(k=>db.daily[k]&&db.daily[k].sleepSrc==="relogio").sort().pop();
+  setText("nsSrc",src?"Última noite importada do relógio: "+fmtD(src+"T12:00:00")+". Entre uma importação e outra, dá para digitar no Diário › Sono.":"Importe o pacote do Samsung Health ou digite no Diário › Sono.");
+  renderSonoImp();
+  if(nsMode==="o2")return renderNightO2();
   const hrv=nightStats("sleepHrv"),hr=nightStats("sleepHr");
   setText("nsHint",hrv||hr?`última ${fmtD((hrv||hr).last.k+"T12:00:00")}`:"sem registros");
-  const fmt=(s,u)=>s&&s.avg7!=null?fmtN(s.avg7,0)+u:"—";
-  const baseTxt=hrv&&hrv.base!=null?fmtN(hrv.base,0)+" ± "+fmtN(hrv.sd,0):"—";
+  const fmt=(s,u)=>s&&s.avg7!=null?fmtN(s.avg7,0)+u:null;
+  const baseTxt=hrv&&hrv.base!=null?fmtN(hrv.base,0)+" ± "+fmtN(hrv.sd,0):null;
   $("#nsKpi").innerHTML=kpi3([fmt(hrv," ms"),"HRV 7d"],[baseTxt,"base HRV 60d"],[fmt(hr," bpm"),"FC sono 7d"]);
   const st=$("#nsStatus"),msgs=[];let warn=false;
   if(hrv&&hrv.base!=null&&hrv.avg7!=null){
@@ -5703,9 +5854,13 @@ function renderNightHr(){
   if(hr&&hr.avg7!=null&&hr.avg7>=70){warn=true;msgs.push(`FC média no sono de ${fmtN(hr.avg7,0)} bpm — elevada.`);}
   if(msgs.length){st.className="note"+(warn?" warn":" ok");st.style.margin="8px 0 0";st.innerHTML=msgs.join(" ");}else{st.className="";st.innerHTML="";}
   const keys=Object.keys(db.daily||{}).filter(k=>{const d=db.daily[k];return d&&(d.sleepHrv!=null||d.sleepHr!=null||d.sleepHrMin!=null);}).sort();
-  if(!keys.length)return clearCanvas("chNightHr","Nenhuma FC ou HRV do sono registrada.",goAct("Abrir o Diário","diario"));
+  if(!keys.length)return clearCanvas("chNightHr","Nenhuma FC ou HRV do sono registrada.",["Importar relógio",()=>$("#fileSono").click()]);
   const v=(k,f)=>db.daily[k][f]??null;
-  const roll=keys.map(k=>{const lo=dkey(addDays(new Date(k+"T12:00:00"),-6));const w=keys.filter(x=>x>=lo&&x<=k).map(x=>v(x,"sleepHrv")).filter(x=>x!=null);return w.length?+(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1):null;});
+  // HRV 7d: média móvel de 7 dias por janela deslizante (o histórico importado passa de mil noites).
+  const roll=[];{let s=0,n=0,j=0;const tv=keys.map(k=>+new Date(k+"T12:00:00"));
+    keys.forEach((k,i)=>{const x=v(k,"sleepHrv");if(x!=null){s+=x;n++;}
+      while(tv[j]<tv[i]-6*864e5){const y=v(keys[j],"sleepHrv");if(y!=null){s-=y;n--;}j++;}
+      roll.push(n?+(s/n).toFixed(1):null);});}
   mkChart("chNightHr",{panDates:keys.map(k=>k+"T12:00:00"),data:{labels:keys.map(k=>fmtD(k+"T12:00:00")),datasets:[
     {type:"line",label:"HRV (ms)",data:keys.map(k=>v(k,"sleepHrv")),borderColor:PAL.green,backgroundColor:PAL.green,borderWidth:0,showLine:false,pointRadius:3,yAxisID:"y"},
     {type:"line",label:"HRV 7d",data:roll,borderColor:PAL.green,backgroundColor:PAL.green,borderWidth:2,tension:.3,pointRadius:0,yAxisID:"y",spanGaps:true},
@@ -5714,6 +5869,66 @@ function renderNightHr(){
   ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,y:leftY("ms",{beginAtZero:false}),
     y1:{position:"right",ticks:{color:PAL.muted,font:{size:10,family:"IBM Plex Mono"}},grid:{drawOnChartArea:false},title:axisTitle("bpm")}}}});
 }
+function renderNightO2(){
+  const c=spo2Cfg(),s=spo2Now(),ser=nightSeries("sleepSpo2Min");
+  setText("nsHint",ser.length?"última "+fmtD(ser[ser.length-1].k+"T12:00:00"):"sem registros");
+  $("#nsKpi").innerHTML=kpi3([s?fmtN(s.medMin,0)+"%":null,"mínima · 7 noites"],[s?s.nLow+" de "+s.n:null,"abaixo de "+c.cut+"% · 14 dias"],[s?fmtLowS(s.medLow):null,"abaixo de 90% · mediana"]);
+  const st=$("#nsStatus");
+  if(s&&s.n>=Math.ceil(s.days/2)){st.className="note"+(s.sig?" warn":" ok");st.style.margin="8px 0 0";
+    st.innerHTML=s.sig?`Quedas noturnas de oxigênio pelo relógio em <b>${s.nLow} das últimas ${s.n} noites</b> (mínima abaixo de ${c.cut}%). Tema para o médico.`
+      :`Mínima abaixo de ${c.cut}% em ${s.nLow} das últimas ${s.n} noites.`;}
+  else if(s){st.className="note";st.style.margin="8px 0 0";st.innerHTML=`Só ${s.n} noites com SpO2 nos últimos 14 dias: o sinal pede ao menos ${Math.ceil(s.days/2)}.`;}
+  else{st.className="";st.innerHTML="";}
+  if(!ser.length)return clearCanvas("chNightHr","Nenhum SpO2 do sono importado.",["Importar relógio",()=>$("#fileSono").click()]);
+  const keys=ser.map(x=>x.k),dd=k=>db.daily[k];
+  mkChart("chNightHr",{panDates:keys.map(k=>k+"T12:00:00"),data:{labels:keys.map(k=>fmtD(k+"T12:00:00")),datasets:[
+    {type:"line",label:"SpO2 mínima (%)",data:keys.map(k=>dd(k).sleepSpo2Min),borderColor:PAL.blue,backgroundColor:PAL.blue,borderWidth:1.5,tension:.2,pointRadius:2,spanGaps:true},
+    {type:"line",label:"SpO2 média (%)",data:keys.map(k=>dd(k).sleepSpo2??null),borderColor:PAL.muted,backgroundColor:PAL.muted,borderWidth:1.5,borderDash:[4,3],tension:.3,pointRadius:0,spanGaps:true},
+    {type:"line",label:"Corte "+c.cut+"%",data:keys.map(()=>c.cut),borderColor:PAL.amber,backgroundColor:PAL.amber,borderWidth:1,borderDash:[6,4],pointRadius:0}
+  ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,y:leftY("%",{beginAtZero:false,suggestedMin:84,suggestedMax:100})}}});
+}
+$$("#nsMode button").forEach(b=>b.onclick=()=>{nsMode=b.dataset.k;renderNightHr();});
+
+// ---------- Importar relógio (sono do Samsung Health) — v6.50 (H3) ----------
+// parseSono/sonoPlan (bloco de cálculo) leem o arquivo e decidem o que gravar; nada grava antes de "Importar". Um desfazer.
+let sonoImp=null;
+const SONO_K_LBL={sleepHr:"FC média",sleepHrMin:"FC mín.",sleepHrv:"HRV"};
+function sonoImpLoad(j){
+  const p=parseSono(j,todayInput());
+  if(p.err)return toast(p.err==="formato"?"Arquivo inválido — não é um arquivo de sono para o Control":p.err==="versao"?"Arquivo de uma versão mais nova — atualize o app":"Arquivo sem noites");
+  nsMode="hr";sonoImp={p,vit:true};renderNightHr();
+  const b=$("#sonoImpBox");if(b){b.scrollIntoView({block:"start"});window.scrollBy(0,-56);}
+}
+function renderSonoImp(){
+  const el=$("#sonoImpBox");if(!el)return;if(!sonoImp){el.innerHTML="";return;}
+  const {p}=sonoImp,pl=sonoPlan(db.daily,p.noites,{vit:sonoImp.vit}),N=p.noites,d8=k=>fmtD(k+"T12:00:00");
+  const n=(x,a,b)=>fmtN(x,0)+" "+(x===1?a:b),tot=Object.keys(pl.set).length;
+  let h=`<div class="note laudo"><div class="li-h"><b>Relógio${p.app?" · "+esc(p.app):""}</b> · ${n(N.length,"dia","dias")}${N.length?" ("+d8(N[0].dia)+" a "+d8(N[N.length-1].dia)+")":""}</div>`;
+  h+=`<div class="li-row" style="cursor:default"><span class="li-m"><b>${n(pl.novos,"dia novo","dias novos")}</b> · ${n(pl.atualiza,"dia atualizado","dias atualizados")} · ${n(pl.iguais,"já igual","já iguais")}<span class="li-o">Noite, cochilo, FC, HRV e SpO2 de cada dia, como o relógio mediu.</span></span></div>`;
+  if(pl.manual.length)h+=`<details><summary>Horas digitadas ficam · ${pl.manual.length}</summary><div class="li-list num">${pl.manual.map(d8).join(" · ")}</div></details>`;
+  if(pl.diff.length){
+    h+=`<label class="li-row"><input type="checkbox" id="sonoVit"${sonoImp.vit?" checked":""}><span class="li-m"><b>Usar o relógio na FC e HRV</b> · ${n(pl.diff.length,"valor diferente","valores diferentes")} do registrado<span class="li-o">Para a linha de base da HRV valer, todas as noites saem da mesma conta.</span></span></label>`;
+    h+=`<details><summary>Ver as diferenças</summary><div class="li-list">${pl.diff.slice(-60).map(x=>`<span class="num">${d8(x.dia)}</span> · ${SONO_K_LBL[x.k]}: registrado <span class="num">${fmtV(x.old,1)}</span> · relógio <span class="num">${fmtV(x.nv,1)}</span>`).join("<br>")}${pl.diff.length>60?"<br>…":""}</div></details>`;
+  }
+  if(p.bad.length)h+=`<details><summary>Não importados · ${p.bad.length}</summary><div class="li-list">${p.bad.map(x=>esc(x.dia||"?")+" — "+({data:"data inválida ou no futuro",valor:"valor ilegível",dup:"dia repetido"}[x.why])).join("<br>")}</div></details>`;
+  h+=`<div class="row-actions" style="margin-top:10px"><button class="btn-ghost btn-sm" id="sonoCancel">Cancelar</button><button class="btn-amber btn-sm" id="sonoGo"${tot?"":" disabled"}>${tot?"Importar "+n(tot,"dia","dias"):"Nada a importar"}</button></div></div>`;
+  el.innerHTML=h;
+  const vc=$("#sonoVit");if(vc)vc.onchange=()=>{sonoImp.vit=vc.checked;renderSonoImp();};
+  $("#sonoCancel").onclick=()=>{sonoImp=null;renderSonoImp();};
+  $("#sonoGo").onclick=sonoImpApply;
+}
+function sonoImpApply(){
+  if(!sonoImp)return;const pl=sonoPlan(db.daily,sonoImp.p.noites,{vit:sonoImp.vit}),days=Object.keys(pl.set);
+  if(!days.length)return toast("Nada a importar");
+  const before={};days.forEach(k=>{before[k]=db.daily[k]?JSON.parse(JSON.stringify(db.daily[k])):null;});
+  days.forEach(k=>{db.daily[k]=Object.assign(db.daily[k]||{},pl.set[k]);});
+  save();sonoImp=null;const vs=["bio","resumo","consulta","diario","habitos"];refreshViews(vs);
+  toast("Relógio importado ✓ "+fmtN(days.length,0)+" dia"+(days.length===1?"":"s"),
+    ()=>{days.forEach(k=>{if(before[k])db.daily[k]=before[k];else delete db.daily[k];});save();refreshViews(vs);});
+}
+$("#btnSonoImp").onclick=()=>$("#fileSono").click();
+$("#fileSono").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=new FileReader();
+  r.onload=()=>{let j=null;try{j=JSON.parse(r.result);}catch(err){}if(!j)return toast("Arquivo inválido — não é um arquivo de sono para o Control");impRoute(j);};r.readAsText(f);};
 // E1 (v5.80): os sinais saíram do render para a exportação usar a mesma conta.
 // → [{lbl, val, lvl (0 ok · 1 vigiar · 3 atenção), col, hint, age (dias|null), stale}]
 function cvSignals(){
@@ -5737,6 +5952,9 @@ function cvSignals(){
   if(ns&&ns.avg7!=null){const hr=Math.round(ns.avg7);let lvl=hr>=80?3:hr>=70?1:0;add("FC no sono (7d)",hr+" bpm",lvl,lvl?"elevada":"ok",null,0);}
   const nv=nightStats("sleepHrv");
   if(nv&&nv.base!=null&&nv.avg7!=null){const low=nv.avg7<nv.base-nv.sd;add("HRV no sono (7d)",fmtN(nv.avg7,0)+" ms",low?1:0,low?"abaixo da sua base":"na sua faixa",null,0);}
+  // v6.50 (H4): SpO2 do relógio é estimativa — no máximo âmbar, nunca vermelho; só com metade das noites medidas.
+  const o2=spo2Now();
+  if(o2&&o2.n>=Math.ceil(o2.days/2))add("SpO2 no sono (14d)",o2.nLow+" de "+o2.n+" noites",o2.sig,o2.sig?"quedas noturnas de oxigênio pelo relógio · tema para o médico":"mínima abaixo de "+o2.cut+"% em poucas noites",null,0);
   const hdl=val("hdl"),ldl=val("ldl"),tg=val("tg"),hct=val("hct");
   if(hdl!=null){let lvl=hdl<40?3:hdl<50?1:0;add("HDL",hdl+" mg/dL",lvl,lvl?"baixo (orais derrubam o HDL)":"ok",ageL("hdl"),maxOf("hdl"));}
   // D5 (v5.31): LDL e não-HDL contra o alvo da categoria de risco CV (Configurações, do cardiologista), não cortes fixos.
@@ -6419,6 +6637,8 @@ $("#saveSet").onclick=()=>{
   db.settings.inbodyOnly=$("#setInbody").checked;
   {const bs=Math.round(+$("#setBpS").value),bd=Math.round(+$("#setBpD").value);
    db.settings.bpTarget={sys:bs>=90&&bs<=200?bs:130,dia:bd>=50&&bd<=130?bd:80};$("#setBpS").value=db.settings.bpTarget.sys;$("#setBpD").value=db.settings.bpTarget.dia;}
+  {const c=Math.round(+$("#setO2Cut").value),sh=Math.round(+$("#setO2Share").value);
+   db.settings.spo2={cut:c>=80&&c<=96?c:90,share:sh>=10&&sh<=100?sh:50};$("#setO2Cut").value=db.settings.spo2.cut;$("#setO2Share").value=db.settings.spo2.share;}
   db.settings.albumin=+$("#setAlb").value||4.3;
   db.settings.cvRisk=$("#setCvRisk").value||null;
   {const mn=Math.round(+$("#setDonMin").value),mx=Math.round(+$("#setDonMax").value);
@@ -6489,7 +6709,7 @@ const EXPORT_FIELDS={
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
-  daily:"Diário por dia 'YYYY-MM-DD': {water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (relógio), supps {id do item do cronograma: true}}.",
+  daily:"Diário por dia 'YYYY-MM-DD': {water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
   training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
   diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}}}.",
   drugs:"Cadastro de EAA e ancilares: {name, hl meia-vida em dias, type 'inj'|'oral', color, anc (ancilar), doseTarget mg, cadence dias, stoppedAt (encerrada)}.",
@@ -6497,7 +6717,7 @@ const EXPORT_FIELDS={
   suppSchedule:"Cronograma de suplementos: blocos {id, time, name, note, meal (refeição âncora), items [{id, name, optional (fora do % de adesão)}]}.",
   suppVersions:"Versões datadas do cronograma: {id, date, base?, schedule}.",
   labMarkers:"O que o usuário mudou no catálogo de exames: {id (chave), tracked, target [mín, máx] meta pessoal, src origem da meta, retest dias, custom (marcador próprio com name, grp, unit, ref, tier)}.",
-  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan, donation {minDays, maxYear}, personal, waterTarget, bioDays, bpDays (pressão em casa a cada N dias, U2) e ajustes da interface."
+  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan, donation {minDays, maxYear}, personal, waterTarget, bioDays, bpDays (pressão em casa a cada N dias, U2), spo2 {cut: % da mínima noturna, share: % das noites para o sinal} e ajustes da interface."
 };
 function exportDict(){
   const grp=g=>(LAB_GROUPS.find(x=>x[0]===g)||[g,g])[1];
@@ -6595,7 +6815,7 @@ function exportCalc(){
         pa:bm?{local:BP_CTX_LBL[bm.ctx],conta:bm.mode==="avg7"?"média de 7 dias":"última leitura",leituras:bm.n,sis:bm.sys,dia:bm.dia,fc:bm.hr,classe:bm.cls.lbl,ha_dias:bm.ageDays}:null,
         mrpa:ml?{inicio:ml.sess.start,fim:ml.sum.end,protocolo:(MRPA_PROTOS[ml.sess.proto]||{}).lbl||ml.sess.proto,media:ml.sum.avg,manha:ml.sum.avgM,noite:ml.sum.avgN,
           classe:ml.sum.avg?bpClass(ml.sum.avg.sys,ml.sum.avg.dia,"casa").lbl:null}:null,
-        sono:{fc:ns("sleepHr"),hrv:ns("sleepHrv")},
+        sono:{fc:ns("sleepHr"),hrv:ns("sleepHrv"),spo2_14d:spo2Now(),horas_14d:(h=>h&&{noites:h.n,noite:r2(h.night),com_cochilos:r2(h.day)})(sleepHoursAvg(14))},
         painel:sig.length?{veredito:cvVerdictTxt(worst),sinais:sig.map(x=>({sinal:x.lbl,valor:plain(x.val),nivel:x.lvl>=3?"atenção":x.lvl>=1?"vigiar":"ok",nota:plain(x.hint),ha_dias:x.age??null,antigo:!!x.stale}))}:null};}),
     glp1:expSafe(()=>{const ts=tolSummary(db.glp1sym,now-7*864e5,now),tp=tolNow();
       return {tolerancia_7d:{dias_com_registro:ts.days,dias_com_nausea:ts.nausea,sintomas_dias:ts.sx,apetite_medio:r2(ts.appetite)},
@@ -6772,6 +6992,7 @@ function initAll(){
   $("#setBirth").value=db.settings.birthDate||"";$("#setInbody").checked=!!db.settings.inbodyOnly;
   $("#setCvRisk").value=db.settings.cvRisk||"";
   {const t=db.settings.bpTarget||{sys:130,dia:80};$("#setBpS").value=t.sys;$("#setBpD").value=t.dia;}
+  {const o=spo2Cfg();$("#setO2Cut").value=o.cut;$("#setO2Share").value=o.share;}
   {const g=db.settings.goals||{};
    // Só as metas escolhidas (basis) voltam aos campos; as calculadas aparecem como dica (goalHints).
    const show=k=>g[k]!=null&&(!Array.isArray(g.basis)||!g.basis.length||g.basis.includes(k));

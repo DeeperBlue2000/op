@@ -623,6 +623,11 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="note" id="slpAvg" style="display:none"></div>
   </div>
 
+  <div class="card collapsible" id="cardCardio">
+    <h2 class="chead">Sintomas cardíacos <span class="hint" id="cdHint">do dia</span><span class="chev">▾</span></h2>
+    <div id="cdBox"></div>
+  </div>
+
   <div class="card">
     <h2>Água <span class="hint" id="waterPct"></span></h2>
     <div style="text-align:center;margin-bottom:12px">
@@ -1126,6 +1131,11 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <button class="btn" id="csPrint">Imprimir / salvar PDF</button>
     <template class="help-src" id="helpCs">Uma página por médico, montada com o que já está no app: exames do período (anterior, atual e meta), pressão pela última sessão MRPA, sono, composição, protocolo vigente do registro (dose, intervalo e mg/semana reais — as mesmas linhas do card da aba EAA), mudanças desde a última consulta, retestes pendentes, pedidos da consulta anterior e as suas perguntas. "Desde" começa na última consulta registrada daquele médico. <b>Imprimir / salvar PDF</b> usa a impressão do navegador (no Android: compartilhar › imprimir › salvar como PDF). O <b>registro pós-consulta</b>, preenchido no mesmo dia, vira mudança (com reteste), categoria de risco CV, meta pessoal de um marcador e a lista de exames pedidos.</template>
   </div>
+  <div class="card no-print" id="temasCard">
+    <h2>Temas para o médico <span class="hint" id="tmHint"></span></h2>
+    <p class="muted" style="margin-top:0;font-size:var(--fs-2)">O que os apps ou você apontaram para levar à consulta: anote quando levou e o que o médico respondeu. Os abertos da especialidade entram na página impressa.</p>
+    <div id="tmBox"></div>
+  </div>
   <div class="card cs-page" id="csPage"></div>
   <div class="card no-print">
     <h2>Registro pós-consulta</h2>
@@ -1279,7 +1289,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.80</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.90</div>
 </section>
 
 </main>
@@ -1898,7 +1908,7 @@ function unwrapImport(j){
 }
 // Contagem por coleção e período coberto (primeiro e último dia com registro) — bloco "meta" do pacote.
 // d: o db → {contagens:{coleção: n}, de:"YYYY-MM-DD"|null, ate:"YYYY-MM-DD"|null}
-const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults",
+const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas",
   "drugs","glp1Drugs","suppSchedule","suppVersions","labMarkers"];
 function exportCounts(d){
   const o=d||{},c={},days=[];
@@ -2350,6 +2360,41 @@ function pushAgenda(cfg,f,hoje,tz){
   if(ok(cfg.pa)&&f.pa)[0,1,2].forEach(n=>{const k=dia(n);itens.push({id:"pa:"+k,em:avisoEm(k,cfg.pa.hora,tz),titulo:"Pressão em casa",corpo:"Dia de medir a pressão em casa.",url:"./",tag:"pa"});});
   return {tz,itens,diarios};
 }
+
+// ---------- Sintomas cardíacos (AU17, v6.90) ----------
+// daily[k].cardio = {disp 0–4 (falta de ar, escala do tipo mMRC), palp, edema, tont (true/false)}.
+// Sinal âmbar, sempre "tema para o cardiologista" (nunca conduta): falta de ar média dos últimos 7 dias ≥ 0,5 ponto
+// acima da média dos 28 dias anteriores (≥ 3 e ≥ 7 dias com registro), falta de ar 3 ou 4 em algum dos 7 dias,
+// ou inchaço em 2 ou mais dos 7 dias.
+const CARDIO_DISP=["sem falta de ar","só em esforço forte","ao subir escada ou andar rápido","me faz parar ao andar no plano","nas atividades leves ou em repouso"];
+const CARDIO_SX={palp:"palpitação",edema:"inchaço nas pernas",tont:"tontura"};
+function cardioSintomas(daily,hoje){
+  daily=daily||{};const dia=n=>{const d=new Date(hoje+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10);};
+  const rec=k=>{const c=daily[k]&&daily[k].cardio;return c&&typeof c==="object"?c:null;};
+  const ult=[],base=[],serie=[];let palp=0,edema=0,tont=0,max7=null;
+  for(let n=0;n<35;n++){const k=dia(n),c=rec(k);if(!c)continue;const d=c.disp!=null&&isFinite(+c.disp)?+c.disp:null;
+    if(n<7){if(d!=null){ult.push(d);max7=max7==null?d:Math.max(max7,d);}if(c.palp)palp++;if(c.edema)edema++;if(c.tont)tont++;}
+    else if(d!=null)base.push(d);
+    if(n<28)serie.push({k,disp:d,palp:!!c.palp,edema:!!c.edema,tont:!!c.tont});}
+  const m=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null,m7=m(ult),mb=m(base),motivos=[];
+  if(ult.length>=3&&base.length>=7&&m7-mb>=0.5)motivos.push("falta de ar maior nos últimos 7 dias que nos 28 anteriores");
+  if(max7!=null&&max7>=3)motivos.push("falta de ar em atividade leve ou ao andar no plano");
+  if(edema>=2)motivos.push("inchaço nas pernas em "+edema+" dos últimos 7 dias");
+  return {n7:ult.length,nBase:base.length,m7,mBase:mb,max7,palp7:palp,edema7:edema,tont7:tont,sinal:motivos.length>0,motivos,serie:serie.reverse()};
+}
+
+// ---------- Temas para o médico (AU16, v6.90) ----------
+// db.temas = [{id, esp, texto, origem ("manual" ou "sinal:<id>"), date (criado, AAAA-MM-DD), levado, resposta, fechado}]
+// Aberto = sem "fechado"; os abertos ainda não levados vêm antes, depois os levados sem resposta final.
+const TEMA_ESP={cardio:"Cardiologia",andro:"Andrologia",endo:"Endocrinologia",sono:"Sono e otorrino",nutri:"Nutrição",outro:"Outro"};
+function temasDe(temas,esp){
+  const L=(Array.isArray(temas)?temas:[]).filter(t=>t&&(!esp||t.esp===esp));
+  const ord=(a,b)=>String(a.date||"").localeCompare(String(b.date||""));
+  return {novos:L.filter(t=>!t.fechado&&!t.levado).sort(ord),levados:L.filter(t=>!t.fechado&&t.levado).sort(ord),
+    fechados:L.filter(t=>t.fechado).sort((a,b)=>String(b.fechado).localeCompare(String(a.fechado)))};
+}
+// Já existe tema aberto com a mesma origem (evita guardar o mesmo sinal duas vezes)?
+const temaAberto=(temas,origem)=>(Array.isArray(temas)?temas:[]).some(t=>t&&!t.fechado&&t.origem===origem);
 </script>
 <script>
 "use strict";
@@ -2894,7 +2939,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.80";
+const APP_VERSION="6.90";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2940,7 +2985,7 @@ function fresh(){
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
       suppRev:SUPP_SCHEDULE_REV,meals:6,
       coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO))},
-    push:{subs:{},agenda:null}};
+    push:{subs:{},agenda:null},temas:[]};
 }
 function migrate(r){
   r.schemaVersion=2;
@@ -2999,7 +3044,7 @@ function migrate(r){
   if((s.suppRev||0)<SUPP_SCHEDULE_REV){r.suppSchedule=JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));s.suppRev=SUPP_SCHEDULE_REV;}
   if(s.meals==null)s.meals=6;
   // v5.40 (M1, M2, K1, M3, N1, N2): coleções e ajustes novos — todos aditivos.
-  ["labMarkers","changes","mrpa","consults"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});
+  ["labMarkers","changes","mrpa","consults","temas"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});   // temas: AU16 (v6.90)
   r.suppSchedule.forEach(b=>{if(b.meal===undefined)b.meal=DEFAULT_BLOCK_MEAL[b.id]||null;});   // âncora na refeição (N2)
   if(!Array.isArray(r.suppVersions)||!r.suppVersions.length)                                 // versão-base do cronograma (M2)
     r.suppVersions=[{id:"v0",date:Object.keys(r.daily).sort()[0]||todayInput(),base:true,schedule:JSON.parse(JSON.stringify(r.suppSchedule))}];
@@ -3172,6 +3217,62 @@ const NAV_GROUPS={
   analise:[["charts","Protocolo"],["habitos","Hábitos"]],
   mais:[["fotos","Fotos"],["consulta","Consulta"],["data","Dados"]]
 };
+// ---------- SINTOMAS CARDÍACOS NO DIÁRIO (AU17, v6.90) ----------
+// daily[dia].cardio = {disp 0–4, palp, edema, tont}; grava a cada toque. A conta do sinal é cardioSintomas (calc).
+const CD_TEMA="sinal:cardio-sintomas";
+function cardioSet(patch){
+  const d=db.daily[diaDate]=db.daily[diaDate]||{},c={...(d.cardio||{}),...patch};
+  if(c.disp==null&&!c.palp&&!c.edema&&!c.tont)delete d.cardio;else d.cardio=c;
+  save();renderCardio();refreshViews(["consulta"]);
+}
+function renderCardio(){
+  const el=$("#cdBox");if(!el)return;
+  const c=(db.daily[diaDate]||{}).cardio||{},s=cardioSintomas(db.daily,todayInput());
+  el.innerHTML=`<label>Falta de ar</label><div class="scale" id="cdDisp">${[0,1,2,3,4].map(n=>`<button type="button" data-v="${n}" class="${c.disp===n?"on":""}" aria-pressed="${c.disp===n}" aria-label="${n}: ${CARDIO_DISP[n]}">${n}</button>`).join("")}</div>
+    <div class="muted" style="font-size:var(--fs-2);margin:6px 0 10px">${c.disp!=null?c.disp+" · "+CARDIO_DISP[c.disp]:"0 nenhuma · 4 em atividades leves ou em repouso (toque de novo para limpar)"}</div>`+
+    Object.keys(CARDIO_SX).map(k=>`<div class="field" style="display:flex;align-items:center;gap:10px;min-height:44px;margin:0"><input type="checkbox" id="cd_${k}" data-cd="${k}" ${c[k]?"checked":""} style="width:20px;height:20px"><label for="cd_${k}" style="margin:0">${CARDIO_SX[k][0].toUpperCase()+CARDIO_SX[k].slice(1)}</label></div>`).join("")+
+    (s.sinal?`<div class="note" style="margin-top:10px;border-left-color:var(--amber)">Tema para o cardiologista: ${esc(s.motivos.join("; "))}.${temaAberto(db.temas,CD_TEMA)?" Já está nos temas da Consulta.":` <button type="button" class="btn-ghost btn-sm" id="cdTema" style="margin-top:8px;width:100%">Guardar como tema</button>`}</div>`
+      :s.n7?`<div class="muted" style="font-size:var(--fs-1);margin-top:8px">Falta de ar média de ${fmtN(s.m7,1)} nos últimos 7 dias (${s.n7} com registro).</div>`:"");
+  $("#cdHint").textContent=c.disp!=null||c.palp||c.edema||c.tont?"registrado":"do dia";
+  el.querySelectorAll("#cdDisp button").forEach(b=>b.onclick=()=>cardioSet({disp:c.disp===+b.dataset.v?null:+b.dataset.v}));
+  el.querySelectorAll("[data-cd]").forEach(x=>x.onchange=()=>cardioSet({[x.dataset.cd]:x.checked||undefined}));
+  const bt=$("#cdTema");if(bt)bt.onclick=()=>{temaAdd("cardio","Sintomas cardíacos no Diário: "+s.motivos.join("; ")+".",CD_TEMA);renderCardio();};
+}
+
+// ---------- TEMAS PARA O MÉDICO (AU16, v6.90) ----------
+// db.temas com id; levar, responder e fechar editam o registro; apagar tem desfazer. Listas por temasDe (calc).
+let tmEsp=null;
+function temaAdd(esp,texto,origem){
+  texto=String(texto||"").trim();if(!texto)return toast("Escreva o tema");
+  db.temas.push({id:uid(),esp,texto,origem:origem||"manual",date:todayInput(),levado:null,resposta:"",fechado:null});
+  save();refreshViews(["consulta"]);toast("Tema guardado em "+TEMA_ESP[esp]);
+}
+function temaUpd(id,patch){const t=db.temas.find(x=>x.id===id);if(!t)return;Object.assign(t,patch);save();renderTemas();renderConsulta();}
+function temaDel(id){const i=db.temas.findIndex(x=>x.id===id);if(i<0)return;const t=db.temas.splice(i,1)[0];save();renderTemas();renderConsulta();
+  toast("Tema apagado",()=>{db.temas.splice(i,0,t);save();renderTemas();renderConsulta();});}
+function renderTemas(){
+  const el=$("#tmBox");if(!el)return;
+  if(!tmEsp)tmEsp=($("#csDoc")&&$("#csDoc").value)||"cardio";
+  const T=temasDe(db.temas,tmEsp),todos=temasDe(db.temas),nAb=todos.novos.length+todos.levados.length,d5=k=>fmtD(k+"T12:00:00");
+  $("#tmHint").textContent=nAb?nAb+" aberto"+(nAb>1?"s":""):"";
+  const item=(t,acoes)=>`<div style="border-top:1px solid var(--line);padding:10px 0"><div style="font-size:var(--fs-3)">${esc(t.texto)}</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:2px 0 6px">anotado em ${d5(t.date)}${t.origem&&t.origem!=="manual"?" · veio de um sinal do app":""}${t.levado?" · levado em "+d5(t.levado):""}${t.fechado?" · fechado em "+d5(t.fechado):""}</div>${acoes}</div>`;
+  el.innerHTML=`<div class="grid2"><div class="field"><label>Especialidade</label><select id="tmEsp">${Object.keys(TEMA_ESP).map(k=>{const n=temasDe(db.temas,k);const a=n.novos.length+n.levados.length;return `<option value="${k}"${k===tmEsp?" selected":""}>${TEMA_ESP[k]}${a?" ("+a+")":""}</option>`;}).join("")}</select></div><div></div></div>
+    <div class="field"><label>Novo tema</label><textarea id="tmTxt" rows="2" placeholder="Ex.: FC de repouso mais alta desde o GLP-1"></textarea></div>
+    <button class="btn btn-ghost btn-sm" id="tmAdd" style="width:100%">Guardar tema</button>`+
+    (T.novos.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Para levar</h3>`+T.novos.map(t=>item(t,`<div class="grid2"><button class="btn-ghost btn-sm" data-tl="${t.id}">Levei hoje</button><button class="btn-ghost btn-sm" data-tf="${t.id}">Fechar</button></div>`)).join(""):"")+
+    (T.levados.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Levados, esperando resposta</h3>`+T.levados.map(t=>item(t,`<div class="field" style="margin-bottom:6px"><input type="text" data-tr="${t.id}" value="${esc(t.resposta||"")}" placeholder="O que o médico respondeu" aria-label="Resposta do médico"></div><button class="btn-ghost btn-sm" data-tf="${t.id}" style="width:100%">Fechar</button>`)).join(""):"")+
+    (!T.novos.length&&!T.levados.length?`<div class="muted" style="font-size:var(--fs-2);margin-top:10px">Nenhum tema aberto em ${TEMA_ESP[tmEsp]}.</div>`:"")+
+    (T.fechados.length?`<details style="margin-top:10px"><summary>Fechados (${T.fechados.length})</summary>${T.fechados.map(t=>item(t,(t.resposta?`<div style="font-size:var(--fs-2);margin-bottom:6px">Resposta: ${esc(t.resposta)}</div>`:"")+`<div class="grid2"><button class="btn-ghost btn-sm" data-to="${t.id}">Reabrir</button><button class="btn-ghost btn-sm" data-td="${t.id}">Apagar</button></div>`)).join("")}</details>`:"");
+  $("#tmEsp").onchange=e=>{tmEsp=e.target.value;renderTemas();};
+  $("#tmAdd").onclick=()=>{const v=$("#tmTxt").value;temaAdd(tmEsp,v,"manual");};
+  el.querySelectorAll("[data-tl]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.tl,{levado:todayInput()}));
+  el.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.tf,{fechado:todayInput()}));
+  el.querySelectorAll("[data-to]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.to,{fechado:null}));
+  el.querySelectorAll("[data-td]").forEach(b=>b.onclick=()=>temaDel(b.dataset.td));
+  el.querySelectorAll("[data-tr]").forEach(x=>x.onchange=()=>temaUpd(x.dataset.tr,{resposta:x.value.trim()}));
+}
+
 // ---------- AVISOS NO CELULAR (AU9 do roadmap do hub, v6.80) ----------
 // Este app calcula a agenda (pushAgenda, no calc) e a guarda em db.push.agenda a cada gravação; a Edge Function
 // "avisos" do Supabase só lê db.push e envia. A inscrição de cada aparelho fica em db.push.subs[aparelho]
@@ -3251,7 +3352,7 @@ const VIEW_RENDER={
   habitos:()=>{renderAppAdherence();renderTrainHeat();renderTrainScore();renderDietHeat();renderDietScore();renderPulse();renderPulseHeat();renderAdherence();renderAdhResult();renderDiaryChart();},
   bio:()=>{renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
   fotos:()=>renderFotos(),
-  consulta:()=>renderConsulta(),
+  consulta:()=>{renderConsulta();renderTemas();},
   data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();}
 };
 // Render sob demanda (F3.6): só a tela visível é desenhada; as outras ficam "sujas" e renderizam ao abrir.
@@ -3590,7 +3691,7 @@ function renderDiaryAll(){
   const isToday=diaDate===todayInput(),dd=new Date(diaDate+"T12:00:00");
   $("#diaChip").textContent=dd.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"}).replace(".","")+(isToday?" · hoje":"");
   $("#dayNext").disabled=isToday;$("#dayToday").style.display=isToday?"none":"";
-  renderWater();renderSleep();renderLinha();renderSuppEditor();renderMealPlanEditor();renderTrainingCard();
+  renderWater();renderSleep();renderCardio();renderLinha();renderSuppEditor();renderMealPlanEditor();renderTrainingCard();
   applyDiaryCollapse();
 }
 function setCollap(sel,on){const c=$(sel);if(c)c.classList.toggle("collap",!!on);}
@@ -4327,6 +4428,8 @@ function renderConsulta(){
   let h=`<div class="cs-top"><b>Resumo para consulta · ${CONSULT_DOCS[doc]}</b><span>${fmtD(todayInput()+"T12:00:00")} · período ${d5(from)}–${d5(todayInput())}${lc?" · última consulta "+d5(lc.date):""}</span></div>`;
   // protocolo vigente (M10): as mesmas linhas do card e do texto copiado, mais o que saiu do ciclo nas últimas 4 semanas
   const pr=protoRows(true);
+  {const tm=temasDe(db.temas,doc),ab=tm.novos.concat(tm.levados);   // AU16 (v6.90)
+   if(ab.length)h+=csSection("Temas para conversar",'<ul>'+ab.map(t=>`<li>${esc(t.texto)}<span class="muted"> · anotado em ${d5(t.date)}${t.levado?" · levado em "+d5(t.levado)+(t.resposta?": "+esc(t.resposta):""):""}</span></li>`).join("")+'</ul>');}
   h+=csSection("Protocolo vigente · do registro (mg/semana dos últimos 28 dias)",pr.length?"<ul>"+pr.map(r=>`<li>${esc(protoLine(r))}</li>`).join("")+"</ul>":'<div class="muted">Sem aplicações nas últimas 4 semanas.</div>');
   if(doc==="cardio"){
     const ml=mrpaLatest(),bm=bpMain(),cons=db.pressures.filter(p=>bpCtxOf(p)==="cons").sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
@@ -4339,6 +4442,11 @@ function renderConsulta(){
     const slp=[hr&&hr.avg7!=null?"FC média 7 noites "+fmtN(hr.avg7,0)+" bpm":"",hv&&hv.avg7!=null?"HRV 7d "+fmtN(hv.avg7,0)+" ms"+(hv.base!=null?" (sua base "+fmtN(hv.base,0)+" ± "+fmtN(hv.sd,0)+")":""):"",
       hs?"sono "+fmtN(hs.night,1)+" h por noite"+(hs.day>hs.night+0.05?" ("+fmtN(hs.day,1)+" h com cochilos)":"")+" · "+hs.n+" noites":"",
       o2?"SpO2 mínima abaixo de "+o2.cut+"% em "+o2.nLow+" de "+o2.n+" noites (14 dias, relógio)"+(o2.sig?" · tema para o médico":""):""].filter(Boolean);
+    {const cs=cardioSintomas(db.daily,todayInput());   // AU17 (v6.90)
+     if(cs.serie.length){const sx=Object.keys(CARDIO_SX).map(k=>({k,n:cs.serie.filter(x=>x[k]).length})).filter(x=>x.n);
+       h+=csSection("Sintomas cardíacos · Diário, 28 dias",`<div>Falta de ar (0–4): média ${cs.m7!=null?fmtN(cs.m7,1):"—"} nos últimos 7 dias${cs.mBase!=null?" · "+fmtN(cs.mBase,1)+" nos 28 anteriores":""}${cs.max7!=null?" · máxima "+cs.max7+" ("+CARDIO_DISP[cs.max7]+")":""}</div>`+
+         (sx.length?`<div>${sx.map(x=>CARDIO_SX[x.k]+" em "+x.n+" dia"+(x.n>1?"s":"")).join(" · ")}</div>`:"")+
+         (cs.sinal?`<div><b>Tema para o cardiologista:</b> ${cs.motivos.join("; ")}.</div>`:"")+`<div class="muted">${cs.serie.length} dia${cs.serie.length>1?"s":""} com registro.</div>`);}}
     h+=csSection("Sono (relógio)",slp.length?`<div>${slp.join(" · ")}</div>`:'<div class="muted">Sem registros de sono.</div>');
     h+=csSection("Exames · lipídios, coração e rim"+(db.settings.cvRisk?" (categoria de risco "+CV_RISK_LBL[db.settings.cvRisk]+")":" (categoria de risco não definida)"),csTable(CS_MARKERS.cardio));
     const stack=(db.suppSchedule||[]).flatMap(b=>b.items.filter(it=>BP_STACK_RE.test(it.name)).map(it=>it.name));
@@ -4374,7 +4482,7 @@ function renderConsulta(){
   $("#csPage").innerHTML=h;
   renderConsultList();
 }
-$("#csDoc").onchange=renderConsulta;
+$("#csDoc").onchange=()=>{tmEsp=$("#csDoc").value;renderConsulta();renderTemas();};
 $("#csFrom").onchange=renderConsulta;
 $("#csQ").onchange=()=>{const doc=$("#csDoc").value;db.settings.consultQ=db.settings.consultQ||{};db.settings.consultQ[doc]=$("#csQ").value;save();renderConsulta();};
 $("#csPrint").onclick=()=>{renderConsulta();window.print();};
@@ -6935,7 +7043,8 @@ const EXPORT_FIELDS={
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
-  daily:"Diário por dia 'YYYY-MM-DD': {water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
+  temas:"Temas para o médico (v6.90): {id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data)}.",
+  daily:"Diário por dia 'YYYY-MM-DD': {cardio {disp falta de ar 0–4 (0 nenhuma, 1 só em esforço forte, 2 ao subir escada ou andar rápido, 3 faz parar ao andar no plano, 4 em atividades leves ou em repouso), palp palpitação, edema inchaço nas pernas, tont tontura} (v6.90), water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
   training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
   diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}, protSrc? {R1…: 'dieta' quando veio do app Dieta}, dieta? {kcal, p, c, l, n, completo}: total do dia lido do app Dieta (só leitura)}}.",
   drugs:"Cadastro de EAA e ancilares: {name, hl meia-vida em dias, type 'inj'|'oral', color, anc (ancilar), doseTarget mg, cadence dias, stoppedAt (encerrada)}.",

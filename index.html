@@ -301,6 +301,17 @@ button.cyc-row{cursor:pointer}
 .row-actions.reg button{min-height:44px;padding:8px 18px}
 .row-actions .proto-div{flex:1;align-self:center;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-2);color:var(--amber-soft);line-height:1.35}
 .pend-h{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:var(--fs-2);color:var(--muted);margin:0 0 2px}
+.pend-h+.pend-h,.log-item+.pend-h{margin-top:12px}
+/* L1 (v6.80): agenda "Próximos dias" do Resumo — linhas em cinza, tocar abre a tela do item */
+#resumoAgenda{margin-top:12px}
+.agd-row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--muted);text-align:left;font:inherit;cursor:pointer}
+.agd-row:last-of-type{border-bottom:none}
+.agd-d{flex:0 0 52px;display:flex;flex-direction:column;line-height:1.2}
+.agd-d b{font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:var(--fs-3);color:var(--muted)}
+.agd-d small,.agd-m small{font-size:var(--fs-1);color:var(--muted)}
+.agd-m{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.agd-m b{font-weight:500;font-size:var(--fs-3);color:var(--txt)}
+.agd-more{font-size:var(--fs-1);color:var(--muted);margin-top:4px}
 .log-item.pend .pend-act{flex:none}
 .log-item.pend .pend-act button{min-height:44px;padding:7px 14px;font-size:var(--fs-2)}
 .row-actions .pend-input{flex:1;max-width:140px;padding:8px 10px;font-size:var(--fs-4);min-height:44px}
@@ -492,16 +503,18 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card" id="resumoCard">
     <h2>Hoje <span class="hint" id="resumoDate"></span></h2>
     <div id="cycleStrip" class="cyc"></div>
+    <div class="kpi" id="resumoKpi" style="margin:4px 0 12px"></div>
     <div id="resumoDue"></div>
-    <div class="kpi" id="resumoKpi" style="margin-top:6px"></div>
     <div id="resumoBp"></div>
+    <div id="resumoAgenda"></div>
   </div>
   <div class="card">
     <h2>Fechar o dia <span class="hint" id="ritualStreak"></span></h2>
     <div id="ritualBox"></div>
   </div>
-  <div class="card" id="ptCard">
-    <h2>Personal <span class="hint" id="ptHint"></span> <span class="help" data-note-id="helpPT" data-help-title="Aulas com o personal">?</span></h2>
+  <div class="card collapsible collap" id="ptCard">
+    <h2 class="chead">Personal <span class="hint" id="ptHint"></span><span class="chev">▾</span></h2>
+    <span class="help help-corner" data-note-id="helpPT" data-help-title="Aulas com o personal">?</span>
     <div id="ptBox"></div>
     <template class="help-src" id="helpPT">Cada semana (seg–dom) fechada com menos aulas que o plano gera <b>crédito a repor</b>; semanas com aulas acima do plano (reposição) abatem o crédito. A semana atual só conta quando há aula extra. Marque <b>Com personal</b> ao registrar o treino (Diário ou "Fechar o dia"). Plano, data de início e saldo inicial em <b>Dados › Configurações › Personal</b>.</template>
   </div>
@@ -1146,6 +1159,12 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="card">
+    <h2>Avisos no celular <span class="hint">lembretes</span></h2>
+    <p class="muted" style="margin-top:0;font-size:var(--fs-2)">Chegam com o app fechado e aparecem também no relógio. O texto é neutro (sem nome de remédio), porque fica na tela bloqueada. Precisa da conta conectada e do app instalado.</p>
+    <div id="avisosBox"><div class="muted" style="font-size:var(--fs-2)">Carregando…</div></div>
+  </div>
+
+  <div class="card">
     <h2>Drogas e protocolo <span class="hint">tudo editável</span></h2>
     <details id="drugEditorWrap"><summary>Drogas cadastradas</summary>
       <div id="drugEditor" style="margin-top:9px"></div>
@@ -1260,7 +1279,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.71</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.80</div>
 </section>
 
 </main>
@@ -2308,6 +2327,29 @@ function spo2Night(daily,today,cfg,days=14){
   return {n:ks.length,nLow,medMin:med(mins.slice(-7)),medLow:lows.length?med(lows):null,
     sig:ks.length>=Math.ceil(days/2)&&nLow/ks.length*100>=share?1:0,cut,days};
 }
+
+// ---------- Avisos no celular (AU9 do roadmap do hub, v6.80) ----------
+// A agenda vai em db.push.agenda e a Edge Function "avisos" só a lê e envia (sem conta de domínio lá).
+// Textos neutros, sem nome de droga: aparecem na tela bloqueada e no relógio.
+const AVISOS_PADRAO={sono:{on:false,hora:"22:45"},dose:{on:false,hora:"08:00"},pa:{on:false,hora:"08:00"}};
+const AVISO_DIAS=14;   // itens avulsos para os próximos 14 dias (refeitos a cada gravação)
+// "AAAA-MM-DD" + "HH:MM" na hora local (tz em minutos, ex. −180) → instante em ms
+function avisoEm(dia,hora,tz){const [y,m,d]=dia.split("-").map(Number),[h,mi]=String(hora).split(":").map(Number);return Date.UTC(y,m-1,d,h,mi)-tz*60e3;}
+// cfg = settings.avisos; f = {doses:[dias até a dose de cada droga do ciclo ativo], pa:bool (pressão em casa pendente)}
+// → {tz, itens:[{id,em,titulo,corpo,url,tag}], diarios:[{id,hora,…}]}
+function pushAgenda(cfg,f,hoje,tz){
+  cfg=cfg||{};f=f||{};const itens=[],diarios=[],ok=a=>a&&a.on&&/^\d{2}:\d{2}$/.test(a.hora||"");
+  const dia=n=>{const d=new Date(hoje+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  if(ok(cfg.sono))diarios.push({id:"sono",hora:cfg.sono.hora,titulo:"Hora de desligar",corpo:"Meta de 7 h de sono: luz apagada agora.",url:"./",tag:"sono"});
+  if(ok(cfg.dose)){
+    const por={};(f.doses||[]).forEach(dd=>{if(dd==null||dd<-3||dd>=AVISO_DIAS)return;const n=Math.max(0,dd);(por[n]=por[n]||{n:0,atraso:false}).n++;if(dd<0)por[n].atraso=true;});
+    Object.keys(por).map(Number).sort((a,b)=>a-b).forEach(n=>{const k=dia(n),p=por[n];
+      itens.push({id:"dose:"+k,em:avisoEm(k,cfg.dose.hora,tz),titulo:p.atraso?"Dose atrasada":"Dose prevista hoje",
+        corpo:(p.n>1?p.n+" doses no plano de hoje.":"1 dose no plano de hoje.")+" Toque para abrir a faixa do ciclo.",url:"./",tag:"dose"});});
+  }
+  if(ok(cfg.pa)&&f.pa)[0,1,2].forEach(n=>{const k=dia(n);itens.push({id:"pa:"+k,em:avisoEm(k,cfg.pa.hora,tz),titulo:"Pressão em casa",corpo:"Dia de medir a pressão em casa.",url:"./",tag:"pa"});});
+  return {tz,itens,diarios};
+}
 </script>
 <script>
 "use strict";
@@ -2852,7 +2894,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.71";
+const APP_VERSION="6.80";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2897,7 +2939,8 @@ function fresh(){
       goals:{weight:null,bf:null,lean:null,fat:null,deadline:null,basis:null},
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
       suppRev:SUPP_SCHEDULE_REV,meals:6,
-      coProtocol:{merged:true}}};
+      coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO))},
+    push:{subs:{},agenda:null}};
 }
 function migrate(r){
   r.schemaVersion=2;
@@ -2915,6 +2958,10 @@ function migrate(r){
   if(s.examDays==null)s.examDays=120;
   if(s.bioDays==null)s.bioDays=30;
   if(s.bpDays==null)s.bpDays=30;            // U2 (v6.00): pressão em casa a cada N dias (0 = só antes da consulta)
+  // AU9 (v6.80): avisos no celular — configuração nos settings; inscrições e agenda em r.push (fora da exportação)
+  s.avisos=Object.assign(JSON.parse(JSON.stringify(AVISOS_PADRAO)),s.avisos||{});
+  if(!r.push||typeof r.push!=="object")r.push={subs:{},agenda:null};
+  if(!r.push.subs||typeof r.push.subs!=="object")r.push.subs={};
   if(s.heightCm==null)s.heightCm=176;
   // goalWeight é legado (v5.30 parou de gravar): só serve para criar goals em dados antigos.
   if(!s.goals)s.goals={weight:(s.goalWeight!=null?s.goalWeight:null),bf:null,lean:null,fat:null,deadline:null};
@@ -2982,6 +3029,7 @@ function migrate(r){
 }
 let lastSnap=0;
 function save(){
+  if(db.push){const a=avisoAgendaAtual();if(a&&!same(a,db.push.agenda))db.push.agenda=a;}   // AU9: agenda dos avisos
   db._syncTs=Date.now();                       // carimbo da última mudança local (last-write-wins)
   persistLocal();
   try{localStorage.setItem(SB_PENDING_KEY,"1");}catch(e){} // há mudança local ainda não confirmada no remoto
@@ -3124,6 +3172,75 @@ const NAV_GROUPS={
   analise:[["charts","Protocolo"],["habitos","Hábitos"]],
   mais:[["fotos","Fotos"],["consulta","Consulta"],["data","Dados"]]
 };
+// ---------- AVISOS NO CELULAR (AU9 do roadmap do hub, v6.80) ----------
+// Este app calcula a agenda (pushAgenda, no calc) e a guarda em db.push.agenda a cada gravação; a Edge Function
+// "avisos" do Supabase só lê db.push e envia. A inscrição de cada aparelho fica em db.push.subs[aparelho]
+// (desligar = lápide off:true, para a mescla). Fica fora da exportação.
+const AVISOS_FN=SB_URL+"/functions/v1/avisos",AVISO_DISP_KEY="control_push_aparelho",AVISO_PUB_KEY="control_push_chave";
+const AVISO_LBL={sono:["Hora de desligar","Todo dia, para a meta de 7 h de sono"],dose:["Dose prevista","No dia de cada dose do ciclo ativo e se atrasar"],pa:["Pressão em casa","Enquanto a medida em casa estiver pendente"]};
+function avisoDisp(){let d=null;try{d=localStorage.getItem(AVISO_DISP_KEY);}catch(e){}if(!d){d=uid();try{localStorage.setItem(AVISO_DISP_KEY,d);}catch(e){}}return d;}
+function avisoAgendaAtual(){
+  try{return pushAgenda(db.settings.avisos,{doses:nextDoses().map(r=>r.dd),pa:!!bpPending()},todayInput(),-new Date().getTimezoneOffset());}catch(e){return null;}
+}
+const avisoSuporte=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const b64uBytes=s=>{const t=String(s).replace(/-/g,"+").replace(/_/g,"/");const b=atob(t+"===".slice((t.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));};
+async function avisoChave(){
+  let k=null;try{k=localStorage.getItem(AVISO_PUB_KEY);}catch(e){}if(k)return k;
+  const r=await fetch(AVISOS_FN,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acao:"chave"})});
+  const j=await r.json();if(!j.publica)throw new Error("Servidor de avisos sem chave");
+  try{localStorage.setItem(AVISO_PUB_KEY,j.publica);}catch(e){}return j.publica;
+}
+async function avisoSub(criar){
+  if(!avisoSuporte())throw new Error("Este navegador não recebe avisos");
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub&&criar){
+    if(await Notification.requestPermission()!=="granted")throw new Error("Notificações bloqueadas: libere nas permissões do site");
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(await avisoChave())});
+  }
+  return sub;
+}
+const subDados=sub=>{const j=sub.toJSON();return {endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth};};
+async function avisosAtivar(){
+  try{const sub=await avisoSub(true);db.push.subs[avisoDisp()]={...subDados(sub),em:Date.now()};save();renderAvisos();toast("Avisos ligados neste aparelho");}
+  catch(e){toast(e.message||"Não deu para ligar os avisos");}
+}
+async function avisosDesativar(){
+  try{const sub=await avisoSub(false);if(sub)await sub.unsubscribe();}catch(e){}
+  const d=avisoDisp(),old=db.push.subs[d];
+  if(old)db.push.subs[d]={...old,off:true,em:Date.now()};
+  save();renderAvisos();toast("Avisos desligados neste aparelho",old?()=>{db.push.subs[d]=old;save();renderAvisos();}:null);
+}
+async function avisosTeste(){
+  const c=sbClient();let tok=null;
+  try{if(c){const {data:{session}}=await c.auth.getSession();tok=session&&session.access_token;}}catch(e){}
+  if(!tok){toast("Entre na conta (card Sincronização) para testar");return;}
+  let sub=null;try{sub=await avisoSub(false);}catch(e){}
+  if(!sub){toast("Ligue os avisos neste aparelho primeiro");return;}
+  try{
+    const r=await fetch(AVISOS_FN,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:JSON.stringify({acao:"teste",app:"control",sub:subDados(sub)})});
+    const x=await r.json().catch(()=>({}));toast(r.ok?"Teste enviado: chega em alguns segundos":"O teste falhou: "+(x.erro||("erro "+r.status)));
+  }catch(e){toast("Sem conexão com o servidor de avisos");}
+}
+function avisoSet(k,campo,v){const a=db.settings.avisos[k]||(db.settings.avisos[k]={on:false,hora:AVISOS_PADRAO[k].hora});a[campo]=v;save();renderAvisos();}
+async function renderAvisos(){
+  const el=$("#avisosBox");if(!el)return;
+  const sup=avisoSuporte(),s=db.settings.avisos;let ligado=false;
+  if(sup){try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();ligado=!!sub&&Notification.permission==="granted";}catch(e){}}
+  const est=!sup?"Este navegador não recebe avisos (no Android, use o app instalado pelo Chrome).":ligado?"Ligados neste aparelho.":Notification.permission==="denied"?"Bloqueados: libere as notificações do site nas permissões do Chrome.":"Desligados neste aparelho.";
+  const outros=Object.entries(db.push.subs||{}).filter(([k,v])=>v&&!v.off&&k!==avisoDisp()).length;
+  el.innerHTML=`<div style="font-size:var(--fs-3);margin-bottom:8px">${esc(est)}${outros?` <span class="muted">· mais ${outros} aparelho${outros>1?"s":""}</span>`:""}</div>`+
+    Object.keys(AVISO_LBL).map(k=>{const a=s[k]||AVISOS_PADRAO[k],[t,sub]=AVISO_LBL[k];
+      return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line);padding:4px 0">
+        <input type="checkbox" id="av_${k}" data-av="${k}" ${a.on?"checked":""} style="width:20px;height:20px">
+        <label for="av_${k}" style="margin:0;flex:1"><b style="font-weight:600">${t}</b><br><span class="muted" style="font-size:var(--fs-2)">${sub}</span></label>
+        <input type="time" data-avh="${k}" value="${esc(a.hora)}" style="padding:10px 8px;width:auto" aria-label="Horário: ${t}"></div>`;}).join("")+
+    `<div class="grid2" style="margin-top:10px">${ligado?`<button class="btn-ghost btn-sm" id="avOff">Desligar neste aparelho</button><button class="btn-ghost btn-sm" id="avTest">Enviar teste</button>`:`<button class="btn btn-sm" id="avOn" ${sup?"":"disabled"}>Ligar neste aparelho</button><span></span>`}</div>`;
+  el.querySelectorAll("[data-av]").forEach(x=>x.onchange=()=>avisoSet(x.dataset.av,"on",x.checked));
+  el.querySelectorAll("[data-avh]").forEach(x=>x.onchange=()=>{if(/^\d{2}:\d{2}$/.test(x.value))avisoSet(x.dataset.avh,"hora",x.value);});
+  const on=$("#avOn"),off=$("#avOff"),te=$("#avTest");
+  if(on)on.onclick=avisosAtivar;if(off)off.onclick=avisosDesativar;if(te)te.onclick=avisosTeste;
+}
+
 const VIEW_RENDER={
   resumo:()=>renderResumo(),
   diario:()=>renderDiaryAll(),
@@ -3135,7 +3252,7 @@ const VIEW_RENDER={
   bio:()=>{renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
   fotos:()=>renderFotos(),
   consulta:()=>renderConsulta(),
-  data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();}
+  data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();}
 };
 // Render sob demanda (F3.6): só a tela visível é desenhada; as outras ficam "sujas" e renderizam ao abrir.
 const dirtyViews=new Set();
@@ -5347,17 +5464,58 @@ $("#protoCopy").onclick=()=>copyText(protoText(protoRows()),"Protocolo vigente")
 function renderResumo(){
   $("#resumoDate").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
   renderPending();
-  const lw=lastBioWeight();const series=weightSeries();
-  // C6 (v5.30): ritmo em kg/semana (weightRate) — regressão de 28 dias ou, com InBody esparso, entre as 2 últimas
-  // medições. Antes comparava os últimos 7 *registros*, que com InBody são meses.
-  let trendTxt="—",trendCol=PAL.muted,trendLbl="kg/semana";
-  const wr=weightRate(series.map(p=>({t:p.t,w:p.w})));
-  if(wr){const r=wr.rate;trendTxt=(r<-.05?"▼":r>.05?"▲":"▬")+" "+(r>0?"+":"")+fmtN(r,2);
-    trendCol=r<-.05?PAL.green:r>.05?PAL.red:PAL.muted;
-    if(daysSince(new Date(wr.lastT).toISOString())>7){const d=new Date(wr.lastT);trendLbl="kg/sem até "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}}
-  // F4.4 (v6.45): dia do ciclo e próxima coleta foram para a faixa do ciclo (renderStrip)
-  $("#resumoKpi").innerHTML=kpi3([lw?fmtN(lw.weight,1):"—","peso (kg)"],[trendTxt,trendLbl,"color:"+trendCol+";font-size:var(--fs-3)"]);
-  renderStrip();renderRitual();renderPersonal();renderResumoBp();
+  const st=resumoStatus();
+  // L1 (v6.80): faixa de status com 4 números do dia (antes: peso e ritmo). F4.4: dia do ciclo e coleta ficam na faixa do ciclo.
+  $("#resumoKpi").innerHTML=kpi3(
+    [st.prot!=null?fmtV(st.prot,0):null,st.goal?"proteína · de "+fmtV(st.goal,0)+" g":"proteína (g)"],
+    [st.sleep!=null?fmtN(st.sleep,1)+" h":null,"sono · 7 dias"],
+    [st.planned?st.trained+"/"+st.planned:null,"treinos · 7 dias"],
+    [st.w!=null?fmtN(st.w,1):null,st.rate!=null?"kg · "+(st.rate>0?"+":"")+fmtN(st.rate,2)+"/sem":"peso (kg)"]);
+  renderStrip();renderAgenda();renderRitual();renderPersonal();renderResumoBp();
+}
+// L1 (v6.80): números da faixa de status do Resumo (o render só desenha).
+// → {prot, goal, sleep, trained, planned, w, rate}; null = sem dado.
+function resumoStatus(){
+  const k=todayInput(),pr=dayProt(k),goal=proteinGoal().g;
+  const prot=Object.keys(pr).length?proteinDay(pr,pulseG()).total:null;
+  const sl=sleepHoursAvg(7);
+  let trained=0,planned=0;for(let i=0;i<7;i++){const d=dkey(addDays(today12(),-i)),e=trainEntry(d);
+    if(!isRest(plannedFor(d)))planned++;if(e&&e.type==="train")trained++;}
+  // C6 (v5.30): ritmo em kg/semana (weightRate) — regressão de 28 dias ou, com InBody esparso, entre as 2 últimas medições.
+  const lw=lastBioWeight(),wr=weightRate(weightSeries().map(p=>({t:p.t,w:p.w})));
+  return {prot,goal,sleep:sl?sl.night:null,trained,planned,w:lw?lw.weight:null,rate:wr?wr.rate:null};
+}
+// ---------- PRÓXIMOS DIAS (L1, v6.80) ----------
+// Agenda dos próximos `days` dias com o que não é dose da faixa do ciclo (a faixa mostra 6 dias à frente):
+// retestes por marcador e por mudança, consulta marcada, biometria completa, pressão em casa pelo intervalo,
+// intervalo da doação e doses além da faixa. Só o que ainda não está nas pendências de hoje.
+function agendaItems(days){
+  const t=todayInput(),end=addDaysKey(t,days),out=[];
+  const add=(k,tx,s,go)=>{if(k&&k>t&&k<=end)out.push({k,t:tx,s,go});};
+  const byDd={};labDueList().filter(x=>x.dd>0).forEach(x=>(byDd[x.dd]=byDd[x.dd]||[]).push(x));
+  Object.keys(byDd).forEach(dd=>{const a=byDd[dd];add(addDaysKey(t,+dd),"Reteste de exames",a.slice(0,3).map(x=>x.name).join(", ")+(a.length>3?" +"+(a.length-3):""),()=>goView("bio:exames"));});
+  // mudanças: a pendência aparece 7 dias antes da janela (changeRetests); antes disso, fica aqui
+  changeList().forEach(c=>{if(!c.rev||changeRetestDone(c)||t>=addDaysKey(c.rev.from,-7))return;
+    add(c.rev.from,"Reteste · mudança #"+c.n,c.markers&&c.markers.length?c.markers.map(labName).join(", "):"revisar: "+c.what,()=>goView("mudancas"));});
+  // consulta: a pendência aparece 3 dias antes (pendItems)
+  Object.keys(CONSULT_DOCS).forEach(doc=>{const c=lastConsult(doc);if(c&&c.next&&c.next>addDaysKey(t,3))
+    add(c.next,"Consulta · "+CONSULT_DOCS[doc],"resumo pronto 3 dias antes",()=>{goView("consulta");$("#csDoc").value=doc;renderConsulta();});});
+  {const fb=lastFullBio();if(fb)add(addDaysKey(dkey(fb.date),db.settings.bioDays||30),"Biometria completa","InBody · %GC e medidas",()=>goCard("bio","#bWeight"));}
+  {const every=db.settings.bpDays!=null?db.settings.bpDays:30,home=db.pressures.filter(x=>(x.ctx||"casa")==="casa"&&!x.spot&&x.date).map(x=>dkey(x.date)).sort();
+    if(!mrpaActive()&&every>0&&home.length)add(addDaysKey(home[home.length-1],every),"Pressão em casa",(MRPA_PROTOS[db.settings.mrpaProto]||MRPA_PROTOS["7x2"]).lbl.split(" · ")[0]+" · intervalo de "+every+" dias",()=>goView("bio:cardio"));}
+  {const st=donationStatus(db.donations,db.settings.donation,Date.now());if(st&&st.freeKey)add(st.freeKey,"Intervalo da doação cumprido",st.n12+" de "+st.max+" em 12 meses",()=>goCard("bio","#donList"));}
+  nextDoses().filter(d=>d.dd>6).forEach(d=>add(dkey(d.next),d.k.split(" (")[0],d.kind+" · próxima dose",()=>goView(d.kind==="GLP-1"?"glp1":"apply")));
+  return out.sort((a,b)=>a.k.localeCompare(b.k));
+}
+function renderAgenda(){
+  const el=$("#resumoAgenda");if(!el)return;const a=agendaItems(30),t=todayInput();
+  if(!a.length){el.innerHTML="";return;}
+  el.innerHTML='<div class="pend-h">Próximos dias</div>';
+  a.slice(0,6).forEach(it=>{const b=document.createElement("button");b.type="button";b.className="agd-row";
+    const wd=new Date(it.k+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"}).replace(".",""),dd=diffDays(it.k,t);
+    b.innerHTML=`<span class="agd-d"><b>${it.k.slice(8)}/${it.k.slice(5,7)}</b><small>${wd} · ${dd===1?"amanhã":dd+" d"}</small></span><span class="agd-m"><b>${esc(it.t)}</b>${it.s?`<small>${esc(it.s)}</small>`:""}</span>`;
+    b.onclick=it.go;el.appendChild(b);});
+  if(a.length>6)el.insertAdjacentHTML("beforeend",`<div class="agd-more">+${a.length-6} até ${fmtD(addDaysKey(t,30)+"T12:00:00").slice(0,5)}</div>`);
 }
 // ---------- PENDÊNCIAS DE HOJE (F2.2) ----------
 // Uma lista única no topo do Resumo; cada item com a sua ação. Peso = 4+ dias sem pesar (cut perde precisão);
@@ -5394,8 +5552,10 @@ function goCard(view,sel){const el0=$(sel),sc=el0&&el0.closest(".card[data-sec]"
 function renderPending(){
   const el=$("#resumoDue");if(!el)return;const items=pendItems().filter(it=>it.act!=="dose"); // F4.4: doses ficam na faixa do ciclo
   if(!items.length){el.innerHTML='<div class="note ok" style="margin:0 0 10px">✓ Nada pendente hoje.</div>';return;}
-  el.innerHTML='<div class="pend-h">Pendências de hoje</div>';
-  items.forEach(it=>{
+  // L1 (v6.80): "Agora" = o bloco de suplementos do horário; "Hoje" = o resto do que falta no dia.
+  const now=items.filter(it=>it.act==="supp"),rest=items.filter(it=>it.act!=="supp");
+  el.innerHTML="";
+  [["Agora",now],["Hoje",rest]].forEach(([h,list])=>{if(!list.length)return;el.insertAdjacentHTML("beforeend",'<div class="pend-h">'+h+'</div>');list.forEach(it=>{
     const row=document.createElement("div");row.className="log-item pend";
     row.innerHTML=`<div class="log-swatch" style="background:${it.col}"></div><div class="log-main"><div class="t">${esc(it.t)}</div><div class="s">${esc(it.s)}</div></div>`;
     const btn=(lbl,cls,fn)=>{const b=document.createElement("button");b.className=cls+" btn-sm";b.textContent=lbl;b.onclick=fn;return b;};
@@ -5422,7 +5582,7 @@ function renderPending(){
       row.appendChild(box);
     }
     el.appendChild(row);
-  });
+  });});
 }
 // ---------- PESO RÁPIDO (F2.3) ----------
 function quickWeight(v){
@@ -6410,10 +6570,10 @@ function renderPersonal(){
   const card=$("#ptCard"),box=$("#ptBox");if(!box)return;const p=ptCfg();
   card.style.display=p.enabled?"":"none";if(!p.enabled)return;
   const n=p.perWeek||3,weeks=ptWeeks(),bal=ptBalance();
-  setText("ptHint","plano "+n+"× por semana");
   const lbl=bal>0?(bal===1?"aula a repor":"aulas a repor"):bal<0?(bal===-1?"aula adiantada":"aulas adiantadas"):"saldo em dia";
+  setText("ptHint",bal?Math.abs(bal)+" "+lbl:lbl); // L1 (v6.80): o card fica fechado numa linha com o saldo; o calendário abre ao tocar
   const col=bal>0?PAL.amber:bal<0?PAL.blue:PAL.green;
-  const since="desde "+fmtD(p.start+"T12:00:00")+(+p.initial?" · saldo inicial "+p.initial:"");
+  const since="plano "+n+"× por semana · desde "+fmtD(p.start+"T12:00:00")+(+p.initial?" · saldo inicial "+p.initial:"");
   let h=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div class="num" style="font-size:var(--fs-6);font-weight:600;line-height:1;color:${col}">${Math.abs(bal)}</div><div><div style="font-size:var(--fs-3);font-weight:600">${lbl}</div><div class="muted" style="font-size:var(--fs-2)">${since}</div></div></div>`;
   // semana atual: uma vaga por aula do plano (+ extras)
   const cur=weeks[weeks.length-1],slots=Math.max(n,cur.done);
@@ -6974,7 +7134,7 @@ async function buildExport(withPhotos){
   const meta={app:"Control",versao_app:APP_VERSION,exportado_em:new Date().toISOString(),fuso:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||null,
     ...exportCounts(db),armazenamento:storageUse(),fotos:pf.map(f=>f.name)};
   const calc=exportCalc();
-  const pkg={formato:"control-export",versao_formato:EXPORT_FMT,leia_me:EXPORT_README,meta,dicionario:exportDict(),dados:db,calculado:calc};
+  const pkg={formato:"control-export",versao_formato:EXPORT_FMT,leia_me:EXPORT_README,meta,dicionario:exportDict(),dados:{...db,push:undefined},calculado:calc};
   return [new File([JSON.stringify(pkg)],"control_completo_"+date+".json",{type:"application/json"}),
     new File([exportMd(calc,meta)],"control_panorama_"+date+".md",{type:"text/markdown"}),...pf];
 }

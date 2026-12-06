@@ -1260,7 +1260,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.50</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.70</div>
 </section>
 
 </main>
@@ -2153,6 +2153,43 @@ function trackerLogPatch(log,sessoes,desde){
   }
   return Object.assign({log:out},ch);
 }
+// Dieta (v6.60, F4·I1 do Projeto_Dieta): a proteína registrada no app Dieta preenche diet.log[k].prot[R] (e o pulso
+// meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
+// Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
+function dietaLogPatch(log,entries,desde,pulseG,dias){
+  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pg=pulseG>0?pulseG:30;
+  const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
+  for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
+    if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
+    (soma[e.dia]=soma[e.dia]||{})[e.R]=((soma[e.dia]||{})[e.R]||0)+(+e.p||0);
+    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;
+  }
+  // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
+  for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
+  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:Math.round(t.kcal),p:r1(t.p),c:r1(t.c),l:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+    const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
+  for(const k of Object.keys(out)){
+    const d=out[k],src=d&&d.protSrc;if(!src||(desde&&k<desde))continue;
+    for(const R of Object.keys(src)){if(src[R]==="dieta"&&!(soma[k]&&soma[k][R]!=null)){if(d.prot)delete d.prot[R];if(d.meals)delete d.meals[R];delete src[R];ch.del.push(k+":"+R);}}
+    if(!Object.keys(src).length)delete d.protSrc;
+  }
+  for(const k of Object.keys(soma).sort())for(const R of Object.keys(soma[k]).sort()){
+    const g=Math.round(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
+    if(d.prot[R]===g&&src[R]==="dieta")continue;
+    (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
+    d.prot[R]=g;d.meals[R]=g>=pg;d.protSrc={...src,[R]:"dieta"};
+  }
+  return Object.assign({log:out},ch);
+}
+// I3 (v6.70): calorias do app Dieta nos n dias até `ate` — médias só dos dias que o usuário marcou como completos lá
+// (dia parcial subestima). Sem dia completo: médias null.
+function dietaKcal(log,ate,n){
+  const o={dias:0,completos:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
+  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;for(const k in s)s[k]+=+v[k]||0;}
+  if(o.completos)for(const k in s)o[k]=k==="kcal"?Math.round(s[k]/o.completos):Math.round(s[k]/o.completos*10)/10;
+  return o;
+}
 
 // ---------- Sono do relógio (Samsung Health, v6.47) ----------
 // Arquivo da skill laudo-control (scripts/samsung.mjs, a partir do pacote "Baixar dados pessoais"): {formato:"control-sono",
@@ -2569,7 +2606,7 @@ async function sbRefresh(){
   }catch(e){_syncErr=true;}
   renderSyncState();
   if(localPending())schedulePush(300);
-  trkPull(false);
+  trkPull(false);dtaPull(false);
 }
 
 // ---- SYNC NA ABERTURA ----
@@ -2594,6 +2631,26 @@ async function trkPull(force){
     const k=pt.add[pt.add.length-1];
     toast(k&&n===1?"Tracker: treino "+pt.log[k].letter+" de "+fmtD(k+"T12:00:00")+" marcado ✓":"Tracker: "+n+(n===1?" dia de treino atualizado":" dias de treino atualizados"),()=>{db.training.log=prev;save();refreshTD();});
   }catch(e){}finally{_trkBusy=false;}
+}
+// ---- DIETA (v6.60): a proteína registrada no app Dieta preenche a da refeição aqui (somente leitura da dieta_data) ----
+// Mesmo login. Lê o _syncTs; baixa data->log quando ele muda. Nunca escreve na dieta_data. Registro manual vence (dietaLogPatch).
+const DTA_SEEN_KEY="control_dta_seen",DTA_DAYS=14;
+let _dtaBusy=false;
+async function dtaPull(force){
+  const c=sbClient();if(!c||!_sbUser||_dtaBusy)return;_dtaBusy=true;
+  try{
+    const {data:t,error:e1}=await c.from("dieta_data").select("ts:data->_syncTs").eq("user_id",_sbUser.id).maybeSingle();
+    if(e1||!t)return;
+    const ts=String(t.ts??0);if(!force&&ts===localStorage.getItem(DTA_SEEN_KEY))return;
+    const {data,error}=await c.from("dieta_data").select("log:data->log,dias:data->dias").eq("user_id",_sbUser.id).maybeSingle();
+    if(error||!data||!data.log||typeof data.log!=="object")return;
+    const pt=dietaLogPatch(db.diet.log,data.log,dkey(addDays(today12(),-DTA_DAYS)),pulseG(),data.dias);
+    try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}
+    const n=pt.add.length+pt.upd.length+pt.del.length;if(!n&&!pt.kcal.length)return;
+    const prev=JSON.parse(JSON.stringify(db.diet.log));
+    db.diet.log=pt.log;afterDiet();if(!n)return;   // só as calorias do dia mudaram: sem aviso
+    toast("Dieta: proteína de "+n+(n===1?" refeição atualizada":" refeições atualizadas"),()=>{db.diet.log=prev;afterDiet();});
+  }catch(e){}finally{_dtaBusy=false;}
 }
 async function sbInit(){
   const c=sbClient();if(!c){renderSyncState();return;}
@@ -2632,7 +2689,7 @@ async function sbInit(){
   _sbReady=true;
   if(localPending())await sbPush(true);
   renderAuthState();renderSyncState();
-  trkPull(true);
+  trkPull(true);dtaPull(true);
   setInterval(()=>{if(localPending())sbPush(true);},180000); // rede de segurança
 }
 
@@ -2794,7 +2851,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.50";
+const APP_VERSION="6.70";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3537,9 +3594,13 @@ const mealPlan=R=>(db.settings.mealPlan||[]).find(m=>m.id===R)||{id:R,name:"",ti
 const dayProt=k=>{const e=dietEntry(k);return (e&&e.prot)||{};};
 // Grava a proteína da refeição. meals[R] continua sendo o pulso (≥ limiar), para o histórico e versões antigas.
 function setMealProt(R,g,k){const e=db.diet.log[k]||(db.diet.log[k]={});e.prot=e.prot||{};e.meals=e.meals||{};
-  if(g==null){delete e.prot[R];delete e.meals[R];}else{e.prot[R]=g;e.meals[R]=g>=pulseG();}}
+  if(g==null){delete e.prot[R];delete e.meals[R];}else{e.prot[R]=g;e.meals[R]=g>=pulseG();}
+  if(e.protSrc){delete e.protSrc[R];if(!Object.keys(e.protSrc).length)delete e.protSrc;}}   // v6.60: mexeu à mão → vence o Dieta
 function proteinGoal(){const w=lastBioWeight();return {kg:w?w.weight:null,g:proteinTarget((db.settings.protein||{}).perKg,w?w.weight:null)};}
-function afterDiet(){save();renderLinha();refreshViews(["resumo","habitos"]);}
+function afterDiet(){save();renderLinha();refreshViews(["resumo","habitos","consulta"]);}
+// I3 (v6.70): o total do dia vindo do app Dieta (só leitura; o registro fica lá)
+function dietaDayTxt(k){const v=(dietEntry(k)||{}).dieta;if(!v)return "";
+  return `<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Dieta: <span class="mono">${fmtN(v.kcal,0)} kcal · C ${fmtN(v.c,0)} g · G ${fmtN(v.l,0)} g</span> · ${v.completo?"dia completo":"registro parcial"}</div>`;}
 function linhaRows(k){
   const rows=[],ms=mealKeys(k);
   ms.forEach(R=>rows.push({key:R,time:mealPlan(R).time||"",meal:R,blocks:[]}));
@@ -3555,7 +3616,8 @@ function mealCtl(R,k,prot){
   const box=document.createElement("div");box.className="ln-meal";const v=prot[R],p=mealPlan(R),pg=pulseG();
   const set=g=>{const prev=prot[R]??null;setMealProt(R,g,k);afterDiet();toast(g==null?R+" sem registro":R+" · "+fmtV(g,0)+" g ✓",()=>{setMealProt(R,prev,k);afterDiet();});};
   const chip=(lbl,fn,cls)=>{const b=document.createElement("button");b.type="button";b.className="chip-btn"+(cls?" "+cls:"");b.textContent=lbl;b.onclick=fn;box.appendChild(b);return b;};
-  if(v!=null){box.innerHTML=`<span class="ln-g ${v>=pg?"ok":"low"}">${fmtV(v,0)} g · ${v>=pg?"pulso ✓":"abaixo de "+pg+" g"}</span>`;chip("alterar",()=>set(null));return box;}
+  if(v!=null){const de=((dietEntry(k)||{}).protSrc||{})[R]==="dieta";
+    box.innerHTML=`<span class="ln-g ${v>=pg?"ok":"low"}">${fmtV(v,0)} g · ${v>=pg?"pulso ✓":"abaixo de "+pg+" g"}${de?" · do Dieta":""}</span>`;chip("alterar",()=>set(null));return box;}
   const y=dayProt(dkey(addDays(new Date(k+"T12:00:00"),-1)))[R];
   if(p.prot!=null)chip("confirmar "+fmtV(p.prot,0)+" g",()=>set(p.prot),"on");
   if(y!=null&&y!==p.prot)chip("igual a ontem · "+fmtV(y,0),()=>set(y));
@@ -3583,7 +3645,7 @@ function renderLinha(){
   const pd=proteinDay(prot,pg),goal=proteinGoal(),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsN();
   $("#protBox").innerHTML=`<div class="prot-big"><b>${fmtV(pd.total,0)}</b><span>${goal.g?"/ "+goal.g+" g de proteína":"g de proteína"}</span></div>`+
     `<div class="bar" style="height:8px"><i style="width:${pct}%;background:${pct>=100?PAL.green:PAL.amber}"></i></div>`+
-    `<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+fmtN(db.settings.protein.perKg,1)+" g/kg × "+fmtN(goal.kg,1)+" kg"+(pd.total<goal.g?" · faltam "+fmtV(goal.g-pd.total,0)+" g":" · meta batida"):"meta em g/kg: registre o peso"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
+    `${dietaDayTxt(k)}<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+fmtN(db.settings.protein.perKg,1)+" g/kg × "+fmtN(goal.kg,1)+" kg"+(pd.total<goal.g?" · faltam "+fmtV(goal.g-pd.total,0)+" g":" · meta batida"):"meta em g/kg: registre o peso"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
   // N2: linha de horários
   const rows=linhaRows(k),nowM=new Date().getHours()*60+new Date().getMinutes();
   let cur=-1;if(isToday)rows.forEach((r,i)=>{const t=hmMin(r.time);if(t!=null&&t<=nowM)cur=i;});
@@ -4168,6 +4230,9 @@ function renderConsulta(){
     if(doc==="andro"){const p=psaTrend(db.labs.filter(l=>l.psa!=null).map(l=>({t:+new Date(l.date),v:l.psa})));
       if(p)h+=`<div>PSA ${fmtV(p.last,2)} ng/mL${p.delta12!=null?" · Δ 12 meses "+(p.delta12>=0?"+":"")+fmtV(p.delta12,2):""}${p.vel!=null?" · "+fmtV(p.vel,2)+" ng/mL/ano":""}</div>`;}
     if(doc==="endo"){const bs=db.biometrics.filter(b=>b.weight!=null&&b.bf!=null).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,2).reverse();
+      const dk=dietaKcal(db.diet.log,todayInput(),28);
+      if(dk.dias)h+=csSection("Alimentação · app Dieta, 28 dias",dk.completos?`<div>Média de ${fmtN(dk.kcal,0)} kcal/dia · proteína ${fmtN(dk.p,0)} g · carboidrato ${fmtN(dk.c,0)} g · gordura ${fmtN(dk.l,0)} g, ${dk.completos===1?"no único dia completo":"nos "+dk.completos+" dias completos"} (de ${dk.dias} com registro).</div>`
+        :`<div class="muted">${dk.dias===1?"1 dia":dk.dias+" dias"} com registro, nenhum marcado como completo no Dieta.</div>`);
       if(bs.length)h+=csSection("Composição (InBody)",`<table class="cs-tab"><thead><tr><th>Data</th><th>Peso</th><th>%GC</th><th>Magra</th><th>ECW/TBW</th></tr></thead><tbody>${bs.map(b=>`<tr><td>${fmtD(b.date)}</td><td class="num">${fmtN(b.weight,1)}</td><td class="num">${fmtN(b.bf,1)}</td><td class="num">${fmtN(b.weight*(1-b.bf/100),1)}</td><td class="num">${b.ecw!=null?fmtN(b.ecw,3):"—"}</td></tr>`).join("")}</tbody></table>`);}
   }
   // S5 (v5.90): doações e sangrias em 12 meses (endocrinologia e cardiologia), com Hct antes → depois de cada bolsa.
@@ -6711,7 +6776,7 @@ const EXPORT_FIELDS={
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
   daily:"Diário por dia 'YYYY-MM-DD': {water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
   training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
-  diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}}}.",
+  diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}, protSrc? {R1…: 'dieta' quando veio do app Dieta}, dieta? {kcal, p, c, l, n, completo}: total do dia lido do app Dieta (só leitura)}}.",
   drugs:"Cadastro de EAA e ancilares: {name, hl meia-vida em dias, type 'inj'|'oral', color, anc (ancilar), doseTarget mg, cadence dias, stoppedAt (encerrada)}.",
   glp1Drugs:"Cadastro de GLP-1: {name, hl, color, doseTarget, cadence, stoppedAt}.",
   suppSchedule:"Cronograma de suplementos: blocos {id, time, name, note, meal (refeição âncora), items [{id, name, optional (fora do % de adesão)}]}.",
@@ -6828,6 +6893,7 @@ function exportCalc(){
         suplementos:{hoje_pct:Math.round(adhPct(t)*100),"7d_pct":Math.round(avgAdh(7)*100),"30d_pct":Math.round(avgAdh(30)*100),sequencia:computeStreak(),por_item_30d:suppItemAdh(30)},
         treino:{no_plano_4sem_pct:w(trainHit,28),no_plano_12sem_pct:w(trainHit,84),dias_seguidos:streakOf(k=>!!trainEntry(k))},
         dieta:{adesao_4sem_pct:w(dietScore,28),adesao_12sem_pct:w(dietScore,84),dias_registrados_4sem:windowScore(dietScore,28).c},
+        app_dieta_28d:(d=>({dias_com_registro:d.dias,dias_completos:d.completos,media_kcal:d.kcal,media_proteina_g:d.p,media_carboidrato_g:d.c,media_gordura_g:d.l,leitura:"médias só dos dias marcados como completos no app Dieta"}))(dietaKcal(db.diet.log,todayInput(),28)),
         proteina_4sem:{meta_g_dia:p.goal,media_g_dia:p.pc?Math.round(p.ps/p.pc):null,dias_com_registro:p.pc,dias_na_meta_pct:p.pc&&p.goal?Math.round(p.hit/p.pc*100):null},
         personal:ptc.enabled?{aulas_por_semana:ptc.perWeek,saldo:ptBalance(),leitura:"positivo = aulas a repor; negativo = adiantadas"}:null};}),
     consultas:expSafe(()=>Object.keys(CONSULT_DOCS).map(doc=>{const c=lastConsult(doc);return {medico:CONSULT_DOCS[doc],ultima:c?c.date:null,proxima:c&&c.next||null};}))

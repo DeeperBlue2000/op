@@ -1098,7 +1098,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="field"><label>Data da sessão</label><input id="fotoDate" type="date"></div>
     <div id="fotoSlots" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px"></div>
     <input id="fotoFile" type="file" accept="image/*" capture="environment" style="display:none">
-    <template class="help-src" id="help13">Toque num ângulo para fotografar ou escolher da galeria. A imagem é comprimida (~1080px) e guardada <b>localmente neste aparelho</b> (IndexedDB) — não entra no backup JSON nem sincroniza entre dispositivos.</template>
+    <template class="help-src" id="help13">Toque num ângulo para fotografar ou escolher da galeria. A imagem é comprimida (~1080px) e guardada neste aparelho e, com a conta ligada, numa pasta privada da nuvem (só você acessa). Assim ela volta se o navegador limpar os dados e aparece nos outros aparelhos. Foto excluída fica 30 dias na lixeira da nuvem antes de sair de vez.</template>
   </div>
 
   <div class="card">
@@ -1113,6 +1113,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 
   <div class="card">
     <h2>Linha do tempo <span class="hint" id="fotoCount"></span></h2>
+    <div class="note" id="fotoNuvem" style="margin:-4px 0 8px"></div>
     <div id="fotoTimeline"></div>
   </div>
 </section>
@@ -1287,7 +1288,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.02</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.10</div>
 </section>
 
 </main>
@@ -1906,7 +1907,7 @@ function unwrapImport(j){
 }
 // Contagem por coleção e período coberto (primeiro e último dia com registro) — bloco "meta" do pacote.
 // d: o db → {contagens:{coleção: n}, de:"YYYY-MM-DD"|null, ate:"YYYY-MM-DD"|null}
-const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas",
+const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas","photos",
   "drugs","glp1Drugs","suppSchedule","suppVersions","labMarkers"];
 function exportCounts(d){
   const o=d||{},c={},days=[];
@@ -2410,6 +2411,47 @@ function temasDe(temas,esp){
 }
 // Já existe tema aberto com a mesma origem (evita guardar o mesmo sinal duas vezes)?
 const temaAberto=(temas,origem)=>(Array.isArray(temas)?temas:[]).some(t=>t&&!t.fechado&&t.origem===origem);
+
+// ---------- Fotos na nuvem (FT1 do hub, v7.10) ----------
+// Bucket privado "fotos" (Supabase Storage). db.photos = [{id, date, angle, bio?, path, thumb, hash, bytes, w, h, created,
+// del? (ms da exclusão), lixo? [{path, thumb, em}] (arquivos de uma versão trocada)}]. A imagem fica no IndexedDB
+// (cópia local) e no bucket; o registro sincroniza com o db. Apagar = lápide; o arquivo sai do bucket depois de FOTO_LIXO_DIAS.
+const FOTO_LIXO_DIAS=30;
+// Caminho no bucket, dentro da pasta do usuário: control/AAAA-MM-DD_angulo_hash.jpg (folha do InBody em control/inbody/).
+function fotoCaminho(uid,p,hash){
+  const base=uid+"/control/"+(p.angle==="inbody"?"inbody/"+p.date+"_"+hash:p.date+"_"+p.angle+"_"+hash);
+  return {path:base+".jpg",thumb:base+"_t.jpg"};
+}
+// O que fazer em cada foto. locais = [{id, hash, created}] (IndexedDB); meta = db.photos; agora em ms.
+// subir: local sem registro, com versão mais nova que a da nuvem, ou tirada depois da exclusão;
+// baixar: registro sem cópia local, ou versão da nuvem mais nova; apagarLocal: excluída em outro aparelho;
+// purgar: lápide vencida (arquivos e registro saem); purgarLixo: versões trocadas vencidas (só os arquivos).
+function fotoPlano(meta,locais,agora,dias){
+  const prazo=(dias==null?FOTO_LIXO_DIAS:dias)*864e5,M={},L={};
+  (Array.isArray(meta)?meta:[]).forEach(m=>{if(m&&m.id)M[m.id]=m;});
+  (Array.isArray(locais)?locais:[]).forEach(l=>{if(l&&l.id)L[l.id]=l;});
+  const r={subir:[],baixar:[],apagarLocal:[],purgar:[],purgarLixo:[]};
+  Object.keys(L).forEach(id=>{const l=L[id],m=M[id];
+    if(!m)r.subir.push(id);
+    else if(m.del){if((l.created||0)>m.del)r.subir.push(id);else r.apagarLocal.push(id);}
+    else if(m.hash&&m.hash===l.hash){}
+    else if(!m.hash||(l.created||0)>=(m.created||0))r.subir.push(id);
+    else r.baixar.push(id);});
+  Object.keys(M).forEach(id=>{const m=M[id];
+    if(m.del){if(agora-m.del>prazo&&!(L[id]&&(L[id].created||0)>m.del))r.purgar.push({id,paths:[m.path,m.thumb].filter(Boolean)});}
+    else if(!L[id]&&m.path)r.baixar.push(id);
+    const v=(m.lixo||[]).filter(x=>x&&agora-(x.em||0)>prazo);
+    if(v.length)r.purgarLixo.push({id,paths:v.flatMap(x=>[x.path,x.thumb]).filter(Boolean)});});
+  return r;
+}
+// Registro novo depois de subir uma versão: a versão anterior (outro caminho) vai para o lixo com a data.
+function fotoMetaNova(ant,p,cam,hash,bytes,agora){
+  const lixo=((ant&&ant.lixo)||[]).slice();
+  if(ant&&ant.path&&ant.path!==cam.path)lixo.push({path:ant.path,thumb:ant.thumb||null,em:agora});
+  const m={id:p.id,date:p.date,angle:p.angle,path:cam.path,thumb:cam.thumb,hash,bytes:bytes||0,w:p.w||null,h:p.h||null,created:p.created||agora};
+  if(p.bio)m.bio=p.bio;if(lixo.length)m.lixo=lixo;
+  return m;
+}
 </script>
 <script>
 "use strict";
@@ -2709,7 +2751,7 @@ async function sbRefresh(){
   }catch(e){_syncErr=true;}
   renderSyncState();
   if(localPending())schedulePush(300);
-  trkPull(false);dtaPull(false);
+  trkPull(false);dtaPull(false);fotoSync();
 }
 
 // ---- SYNC NA ABERTURA ----
@@ -2805,8 +2847,9 @@ async function sbInit(){
   _sbReady=true;
   if(localPending())await sbPush(true);
   renderAuthState();renderSyncState();
-  trkPull(true);dtaPull(true);
+  trkPull(true);dtaPull(true);fotoSync();
   setInterval(()=>{if(localPending())sbPush(true);},180000); // rede de segurança
+  window.addEventListener("online",()=>fotoSync());
 }
 
 // ---- INDICADOR DE SYNC (cabeçalho) ----
@@ -2967,7 +3010,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.02";
+const APP_VERSION="7.10";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3013,7 +3056,7 @@ function fresh(){
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
       suppRev:SUPP_SCHEDULE_REV,meals:6,
       coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO))},
-    push:{subs:{},agenda:null},temas:[]};
+    push:{subs:{},agenda:null},temas:[],photos:[]};
 }
 function migrate(r){
   r.schemaVersion=2;
@@ -3072,7 +3115,7 @@ function migrate(r){
   if((s.suppRev||0)<SUPP_SCHEDULE_REV){r.suppSchedule=JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));s.suppRev=SUPP_SCHEDULE_REV;}
   if(s.meals==null)s.meals=6;
   // v5.40 (M1, M2, K1, M3, N1, N2): coleções e ajustes novos — todos aditivos.
-  ["labMarkers","changes","mrpa","consults","temas"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});   // temas: AU16 (v6.90)
+  ["labMarkers","changes","mrpa","consults","temas","photos"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});   // temas: AU16 (v6.90) · photos: FT1 (v7.10)
   r.suppSchedule.forEach(b=>{if(b.meal===undefined)b.meal=DEFAULT_BLOCK_MEAL[b.id]||null;});   // âncora na refeição (N2)
   if(!Array.isArray(r.suppVersions)||!r.suppVersions.length)                                 // versão-base do cronograma (M2)
     r.suppVersions=[{id:"v0",date:Object.keys(r.daily).sort()[0]||todayInput(),base:true,schedule:JSON.parse(JSON.stringify(r.suppSchedule))}];
@@ -4866,7 +4909,7 @@ function renderMoodChart(){
 // ---------- InBody completo — M5 (v5.40) ----------
 // Campos opcionais da folha do InBody: ECW/TBW (separa perda de músculo de perda de água), água total, TMB, ângulo de
 // fase (770/S10) e massa magra por segmento. A foto da folha fica no IndexedDB das fotos ("inbody_<id da biometria>")
-// e, como as fotos de progresso, não sincroniza (o registro guarda só sheet:true).
+// e, como as fotos de progresso, vai para a nuvem por fotoSync (FT1, v7.10; o registro da biometria guarda só sheet:true).
 const INBODY_F=[["ecw","bEcw","ECW/TBW",3],["tbw","bTbw","água total (L)",1],["bmr","bBmr","TMB (kcal)",0],["pha","bPha","ângulo de fase (°)",1],
   ["prot","bProt","proteína (kg)",1],["whr","bWhr","cintura-quadril",2]];   // T9 (v6.10): proteína e relação cintura-quadril
 const SEG_F=[["ra","bSegRa","braço D"],["la","bSegLa","braço E"],["tr","bSegTr","tronco"],["rl","bSegRl","perna D"],["ll","bSegLl","perna E"]];
@@ -4884,9 +4927,10 @@ $("#bSheetFile").onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)re
 function saveBioSheet(rec){
   if(!bioSheet||!rec)return;const p={id:"inbody_"+rec.id,date:dkey(rec.date),angle:"inbody",dataUrl:bioSheet.dataUrl,w:bioSheet.w,h:bioSheet.h,created:Date.now(),bio:rec.id};
   bioSheet=null;setText("bSheetLbl","");
-  phPut(p).then(()=>{const r=db.biometrics.find(x=>x.id===rec.id);if(r){r.sheet=true;save();refreshBioViews();}}).catch(()=>toast("Não foi possível salvar a foto da folha"));
+  phPut(p).then(()=>{const r=db.biometrics.find(x=>x.id===rec.id);if(r){r.sheet=true;save();refreshBioViews();}fotoSync();}).catch(()=>toast("Não foi possível salvar a foto da folha"));
 }
-function openBioSheet(b){phGet("inbody_"+b.id).then(p=>{if(!p)return toast("A foto da folha está no aparelho em que foi tirada (fotos não sincronizam)");
+function openBioSheet(b){phGet("inbody_"+b.id).then(p=>{if(!p){const m=(db.photos||[]).find(x=>x.id==="inbody_"+b.id&&!x.del);if(m)fotoSync();
+  return toast(m?"A folha está na nuvem e ainda não chegou a este aparelho · tente de novo em instantes":"A folha está só no aparelho em que foi tirada (ainda não foi para a nuvem)");}
   openHelp(`<img src="${p.dataUrl}" style="width:100%;border-radius:var(--r-sm)" alt="Folha do InBody">`,"InBody · "+fmtD(b.date));}).catch(()=>toast("Fotos indisponíveis neste navegador"));}
 // Linha extra da composição: InBody mais recente com os campos novos e a variação do ECW/TBW.
 function inbodyNote(){
@@ -6546,6 +6590,66 @@ function phOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(PH_DB,1)
 function phPut(rec){return phOpen().then(db=>new Promise((res,rej)=>{const tx=db.transaction(PH_STORE,"readwrite");tx.objectStore(PH_STORE).put(rec);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);}));}
 function phAll(){return phOpen().then(db=>new Promise((res,rej)=>{const tx=db.transaction(PH_STORE,"readonly");const rq=tx.objectStore(PH_STORE).getAll();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>rej(rq.error);}));}
 function phDel(id){return phOpen().then(db=>new Promise((res,rej)=>{const tx=db.transaction(PH_STORE,"readwrite");tx.objectStore(PH_STORE).delete(id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);}));}
+// ---- Fotos na nuvem (FT1 do hub, v7.10) ----
+// O IndexedDB continua sendo a cópia de trabalho (a foto aparece na hora, também offline). fotoSync() compara as fotos
+// locais com db.photos (fotoPlano, no calc) e sobe, baixa, apaga a cópia local de foto excluída em outro aparelho e
+// limpa do bucket lápides e versões trocadas com mais de FOTO_LIXO_DIAS. O bucket "fotos" é privado: cada usuário só
+// lê, grava e apaga em <user_id>/ (docs/supabase_hub_fotos.sql). Arquivo nunca é sobrescrito: versão nova = nome novo.
+const FOTO_BUCKET="fotos";
+let _fotoBusy=false,_fotoAgain=false,_fotoSt={env:0,tot:0,err:false,ok:false};
+async function fotoHash(dataUrl){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(dataUrl));
+  return [...new Uint8Array(h)].slice(0,4).map(x=>x.toString(16).padStart(2,"0")).join("");}
+function dataUrlBlob(url){const i=url.indexOf(","),bin=atob(url.slice(i+1)),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+  return new Blob([u],{type:"image/jpeg"});}
+function blobDataUrl(b){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b);});}
+// Miniatura de 320 px (linha do tempo do Painel, no futuro); a foto inteira continua sendo a de 1080 px.
+function fotoMini(dataUrl){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,320/Math.max(img.width,img.height)),cv=document.createElement("canvas");
+  cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+  cv.toBlob(b=>b?res(b):rej(new Error("miniatura")),"image/jpeg",0.7);};img.onerror=()=>rej(new Error("imagem"));img.src=dataUrl;});}
+// Mesmo nome já no bucket (envio anterior que caiu antes de gravar o registro) conta como enviado.
+async function fotoUp(st,path,blob){const {error}=await st.upload(path,blob,{contentType:"image/jpeg",upsert:false,cacheControl:"3600"});
+  if(error&&!/exist|duplicate|409/i.test(String(error.message||"")+" "+String(error.statusCode||"")))throw error;}
+async function fotoSync(){
+  if(_fotoBusy){_fotoAgain=true;return;}
+  const c=sbClient();if(!c||!c.storage||!_sbReady||!_sbUser||!navigator.onLine){renderFotoNuvem();return;}
+  _fotoBusy=true;let mudou=false,env=0,baix=0,apag=0;
+  try{
+    const locais=(await phAll()).filter(l=>l&&typeof l.dataUrl==="string"&&/^data:image\/jpeg/.test(l.dataUrl));
+    for(const l of locais)if(!l.hash){l.hash=await fotoHash(l.dataUrl);await phPut(l);}
+    const st=c.storage.from(FOTO_BUCKET),agora=Date.now(),pl=fotoPlano(db.photos,locais,agora),L={};locais.forEach(l=>L[l.id]=l);
+    _fotoSt={env:0,tot:pl.subir.length,err:false,ok:false};renderFotoNuvem();
+    for(const id of pl.subir){const l=L[id],cam=fotoCaminho(_sbUser.id,l,l.hash),blob=dataUrlBlob(l.dataUrl);
+      await fotoUp(st,cam.path,blob);await fotoUp(st,cam.thumb,await fotoMini(l.dataUrl));
+      const i=db.photos.findIndex(m=>m.id===id),m=fotoMetaNova(i>=0?db.photos[i]:null,l,cam,l.hash,blob.size,agora);
+      if(i>=0)db.photos[i]=m;else db.photos.push(m);mudou=true;
+      _fotoSt.env=++env;renderFotoNuvem();}
+    for(const id of pl.baixar){const m=db.photos.find(x=>x.id===id);if(!m||!m.path)continue;
+      const {data,error}=await st.download(m.path);if(error)throw error;
+      const rec={id:m.id,date:m.date,angle:m.angle,dataUrl:await blobDataUrl(data),w:m.w,h:m.h,created:m.created,hash:m.hash};if(m.bio)rec.bio=m.bio;
+      await phPut(rec);baix++;}
+    for(const id of pl.apagarLocal){await phDel(id);apag++;}
+    for(const p of pl.purgar){if(p.paths.length){const {error}=await st.remove(p.paths);if(error)throw error;}
+      db.photos=db.photos.filter(m=>m.id!==p.id);mudou=true;}
+    for(const p of pl.purgarLixo){const {error}=await st.remove(p.paths);if(error)throw error;
+      const m=db.photos.find(x=>x.id===p.id);if(m){m.lixo=(m.lixo||[]).filter(x=>!p.paths.includes(x.path));if(!m.lixo.length)delete m.lixo;}mudou=true;}
+    _fotoSt.ok=true;if(env>1)toast(env+" fotos guardadas na nuvem ✓");
+  }catch(e){_fotoSt.err=true;}
+  finally{
+    if(mudou)save();
+    if(baix||apag){await loadPhotos();if($("#fotoSlots"))renderFotos();if(baix)refreshBioViews();}
+    _fotoBusy=false;renderFotoNuvem();
+    if(_fotoAgain){_fotoAgain=false;setTimeout(fotoSync,500);}
+  }
+}
+// Situação das fotos na linha do tempo (#fotoNuvem).
+function renderFotoNuvem(){
+  const el=$("#fotoNuvem");if(!el)return;const n=photoCache.length;
+  el.textContent=!window.supabase||!_sbUser?(n?"só neste aparelho · entre na conta (Mais › Dados) para guardar na nuvem":"")
+    :_fotoBusy&&_fotoSt.tot?"guardando na nuvem: "+_fotoSt.env+" de "+_fotoSt.tot
+    :_fotoSt.err?"sem conexão com a nuvem · as fotos ficam neste aparelho e sobem depois"
+    :!navigator.onLine?"offline · as fotos novas sobem quando a conexão voltar"
+    :n&&_fotoSt.ok?"guardadas na nuvem":"";
+}
 // A folha do InBody (angle "inbody", M5) fica no mesmo banco mas fora das fotos de progresso.
 function loadPhotos(){return phAll().then(a=>{photoCache=(a||[]).filter(p=>p.angle!=="inbody");}).catch(()=>{photoCache=[];});}
 function photoFor(date,angle){return photoCache.find(p=>p.date===date&&p.angle===angle)||null;}
@@ -6595,7 +6699,7 @@ function drawCompare(){
 }
 function renderFotoTimeline(){
   const el=$("#fotoTimeline");if(!el)return;
-  setText("fotoCount",photoCache.length+" fotos");
+  setText("fotoCount",photoCache.length+(photoCache.length===1?" foto":" fotos"));renderFotoNuvem();
   const dates=photoDates();
   if(!dates.length){el.innerHTML='<div class="empty">Nenhuma foto ainda.</div>';return;}
   el.innerHTML="";
@@ -6607,8 +6711,11 @@ function renderFotoTimeline(){
       const p=photoFor(d,ang);const cell=document.createElement("div");
       const tile=document.createElement("div");tile.className="ftile";tile.style.height="88px";tile.style.cursor="default";
       if(p){tile.innerHTML='<img src="'+p.dataUrl+'"><button class="fdel">×</button>';
-        tile.querySelector(".fdel").onclick=async ev=>{ev.stopPropagation();const keep={...p};await phDel(p.id);await loadPhotos();renderFotos();
-          toast("Foto "+lbl+" de "+fmtD(d)+" excluída",async()=>{await phPut(keep);await loadPhotos();renderFotos();});};}
+        tile.querySelector(".fdel").onclick=async ev=>{ev.stopPropagation();const keep={...p};await phDel(p.id);
+          const m=db.photos.find(x=>x.id===p.id),ant=m?m.del:undefined;if(m){m.del=Date.now();save();}   // FT1: lápide; o arquivo sai da nuvem em 30 dias
+          await loadPhotos();renderFotos();
+          toast("Foto "+lbl+" de "+fmtD(d)+" excluída",async()=>{await phPut(keep);const r=db.photos.find(x=>x.id===keep.id);
+            if(r&&r.del){if(ant)r.del=ant;else delete r.del;save();}await loadPhotos();renderFotos();fotoSync();});};}
       else tile.innerHTML='<img class="ph" src="'+DEFAULT_PHOTO+'" style="width:auto;height:64%;object-fit:contain;opacity:.35">';
       cell.appendChild(tile);const cap=document.createElement("div");cap.className="fcap";cap.style.fontSize="10px";cap.textContent=lbl;cell.appendChild(cap);grid.appendChild(cell);
     });
@@ -6625,7 +6732,7 @@ function initFotos(){
     try{const r=await compressImage(f,1080,0.72);
       const date=captureDate||$("#fotoDate").value||todayInput();
       await phPut({id:date+"_"+captureAngle,date,angle:captureAngle,dataUrl:r.dataUrl,w:r.w,h:r.h,created:Date.now()});
-      await loadPhotos();renderFotos();toast("Foto salva ✓");
+      await loadPhotos();renderFotos();toast("Foto salva ✓");fotoSync();
     }catch(err){toast("Falha ao processar imagem");}
     e.target.value="";
   };
@@ -7057,7 +7164,8 @@ const EXPORT_FIELDS={
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
-  temas:"Temas para o médico (v6.90): {id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data)}.",
+  photos:"Fotos na nuvem (FT1, v7.10): só o registro de cada foto de progresso e da folha do InBody; a imagem fica no aparelho e no armazenamento privado do Supabase (bucket 'fotos'), fora deste pacote (marque 'fotos' para incluir os arquivos). {id ('AAAA-MM-DD_angulo' ou 'inbody_<id da biometria>'), date, angle 'frente'|'costas'|'lateral'|'inbody', bio (id da biometria, na folha), path e thumb (caminho no bucket), hash, bytes, w, h, created (ms), del (ms da exclusão; o arquivo sai do bucket 30 dias depois), lixo [{path, thumb, em}] (versões trocadas, apagadas 30 dias depois)}",
+  temas:"Temas para o médico (v6.90):{id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data)}.",
   daily:"Diário por dia 'YYYY-MM-DD': {cardio {disp falta de ar 0–4 (0 nenhuma, 1 só em esforço forte, 2 ao subir escada ou andar rápido, 3 faz parar ao andar no plano, 4 em atividades leves ou em repouso), palp palpitação, edema inchaço nas pernas, tont tontura} (v6.90), water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
   training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
   diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}, protSrc? {R1…: 'dieta' quando veio do app Dieta}, dieta? {kcal, p, c, l, n, completo}: total do dia lido do app Dieta (só leitura)}}.",
@@ -7404,7 +7512,7 @@ let storagePersisted=null;
 function renderStorageState(){
   const el=$("#storageState");if(!el)return;
   el.textContent=storagePersisted===true?"Armazenamento persistente ✓ — o sistema não apaga os dados deste app sozinho."
-    :storagePersisted===false?"Armazenamento comum: com pouco espaço o sistema pode apagar os dados locais (as fotos não têm cópia). Instalar o app na tela inicial costuma liberar o modo persistente."
+    :storagePersisted===false?"Armazenamento comum: com pouco espaço o sistema pode apagar os dados locais (sem a conta ligada, as fotos não têm cópia). Instalar o app na tela inicial costuma liberar o modo persistente."
     :"";
 }
 if(navigator.storage&&navigator.storage.persist)

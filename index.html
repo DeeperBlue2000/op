@@ -570,7 +570,6 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2>Próxima dose</h2>
     <div id="dueEaa"></div>
     <div id="nextDoseBox"><div class="empty">Sem aplicações registradas.</div></div>
-    <button class="btn btn-ghost btn-sm" id="btnIcs" style="width:100%;margin-top:11px;display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Exportar próximas doses (.ics)</button>
   </div>
   <div class="card">
     <h2>Co-protocolo <span class="hint">ancilares no ciclo</span> <span class="help" data-note-id="helpCop" data-help-title="Co-protocolo">?</span></h2>
@@ -701,7 +700,6 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2>Próxima dose e titulação</h2>
     <div id="dueGlp"></div>
     <div id="gNextBox"><div class="empty">Sem aplicações registradas.</div></div>
-    <button class="btn btn-ghost btn-sm" id="gIcs" style="width:100%;margin-top:11px;display:none"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Exportar próximas doses (.ics)</button>
   </div>
 
   <div class="card">
@@ -718,7 +716,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 
   <div class="card">
     <h2>Tolerância <span class="hint">histórico · registro no Resumo</span> <span class="help" data-note-id="helpTol" data-help-title="Tolerância do GLP-1">?</span></h2>
-    <div id="gTolList"></div>
+    <details id="gTolWrap"><summary>Registros <span class="hint" id="gTolCount" style="margin-left:6px"></span></summary><div id="gTolList"></div></details>
     <template class="help-src" id="helpTol">Nos 3 dias depois de cada dose (7 depois de uma escalada), o Resumo pede a tolerância em um toque: <b>Nada</b> grava na hora; marque náusea, refluxo, eructação ou intestino e toque no apetite (1 suprimido · 5 alto) para gravar. O card de próxima dose mostra os fatos para a consulta — semanas nesta dose e sintomas da última semana. O app não sugere escalar nem segurar: essa decisão é do médico.</template>
     <div class="note warn" style="margin-top:13px">Procure o médico se: dor abdominal intensa/persistente (irradiando para as costas), vômitos incoercíveis, sinais de desidratação ou icterícia. Mantenha o piso proteico e a hidratação mesmo com apetite suprimido.</div>
   </div>
@@ -921,7 +919,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <button class="btn btn-ghost" id="bSave">Salvar biometria</button>
     <template class="help-src" id="helpBio"><b>InBody na cadência certa:</b> o lembrete segue o intervalo de biometria de Configurações (padrão 30 dias; durante a escalada do GLP-1, 15 dias faz a guarda de massa magra funcionar). Para comparar medições: <b>mesmo horário, em jejum, antes do treino</b>, bexiga vazia e sem treino pesado na véspera. Em "InBody completo" entram ECW/TBW (água extracelular sobre a total: separa perda de músculo de perda de água — útil com GLP-1, creatina e protocolo hormonal), água total, TMB, ângulo de fase (modelos 770/S10) e massa magra por segmento, além da foto da folha. A foto fica só neste aparelho, como as fotos de progresso.</template>
     <div class="chart-wrap" style="margin-top:16px"><canvas id="chBio"></canvas></div>
-    <div id="bioList" style="margin-top:12px"></div>
+    <details id="bioListWrap" style="margin-top:12px"><summary>Registros <span class="hint" id="bioCount" style="margin-left:6px"></span></summary><div id="bioList"></div></details>
   </div>
 
   <div class="card collapsible" id="cardGoals" data-sec="corpo">
@@ -1051,7 +1049,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     </div>
     <button class="btn btn-ghost" id="bpSave">Salvar pressão</button>
     <div class="chart-wrap" style="margin-top:16px"><canvas id="chBP"></canvas></div>
-    <div id="bpList" style="margin-top:12px"></div>
+    <details id="bpListWrap" style="margin-top:12px"><summary>Leituras <span class="hint" id="bpCount" style="margin-left:6px"></span></summary><div id="bpList"></div></details>
     <template class="help-src" id="helpBP">Cada leitura tem um <b>local</b>. <b>Casa</b> é comparada com a sua meta (Configurações; padrão abaixo de 130/80): 130/80 ou mais já conta como acima, porque a MRPA considera alterado a partir de 130/80. Ajuste ao que o cardiologista definir. <b>Consultório</b> segue a Diretriz Brasileira de Hipertensão 2025: normal &lt;120/80 · pré-hipertensão 120–139/80–89 · HA estágio 1 140–159/90–99 · estágio 2 160–179/100–109 · estágio 3 ≥180/110 (vale a pior entre sistólica e diastólica; confirme as categorias com o cardiologista). O status usa a média de 7 dias quando há 2 ou mais leituras em casa — uma leitura isolada não define a pressão. Meça sentado, em repouso, sempre nos mesmos horários; cafeína e o protocolo hormonal elevam a PA. Registros anteriores à v5.30 contam como casa.<br><br><b>Sessão MRPA</b> (v5.40): escolha o protocolo (7 dias com 2 medidas de manhã e 2 à noite, ou 5 dias com 3 + 3 descartando o 1º dia — confirme com o cardiologista qual ele usa) e toque em Iniciar. O Resumo pede a leitura da manhã (até 12h) e da noite (a partir das 17h), com entrada na própria linha. A média segue a regra do protocolo, com manhã e noite separadas, e vai para o painel CV e o resumo de consulta. Fora de sessão, o card Hoje tem a entrada rápida de pressão.<br><br><b>Pontual</b> (v6.30): leitura fora da rotina — um sintoma, depois de uma dose nova, de tarde. Escolha "Casa · pontual" e escreva o motivo na nota. Ela fica na lista e no gráfico (ponto vazado), mas fora da média de 7 dias, da FC de repouso, do painel CV, da consulta e do lembrete de medir em casa.</template>
     <template class="help-src" id="helpPaImp">Importa as leituras do medidor de pressão (OMRON). O CSV exportado no app OMRON connect vira o arquivo <b>laudos/pa_AAAA-MM-DD.json</b> pelo Claude Code (skill laudo-control); aqui você escolhe o arquivo e confere antes de gravar.<br><br><b>O app aplica o protocolo:</b> manhã até 12h e noite a partir das 17h; em cada período descarta a 1ª leitura e fica com as 2 seguintes (3 numa sessão de 5 dias · 3 + 3); as demais não entram. Por isso, meça <b>3 vezes</b> por período. Leitura de tarde, ou de um período sem leituras suficientes, entra como <b>pontual</b>. Leitura que o aparelho marcou (movimento, braçadeira, posição, batimento irregular, possível fibrilação) não entra.<br><br>Leitura igual a uma já gravada (mesmos valores, até 2 min) não duplica. Se o arquivo pedir uma sessão MRPA, ela abre junto e as leituras do protocolo naqueles dias entram nela. Um desfazer volta tudo.</template>
   </div>
@@ -1289,7 +1287,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.00</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.02</div>
 </section>
 
 </main>
@@ -2969,7 +2967,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.00";
+const APP_VERSION="7.02";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3428,15 +3426,13 @@ function fillDrugSelect(keep){
   if(cur)s.value=cur;
 }
 // ---------- EAA × GLP-1: configuração única (F3.7) ----------
-// Sugestão de sítio, grade de sítios, próxima dose e .ics usam a mesma implementação por "kind".
+// Sugestão de sítio, grade de sítios e próxima dose usam a mesma implementação por "kind".
 const DOSE_KIND={
   eaa:{list:()=>db.injections,def:n=>drugByName(n),filter:i=>!(drugByName(i.drug)||{}).anc,cad:2,sites:SITES,grid:"#siteGrid",
-    getSel:()=>selectedSite,setSel:v=>{selectedSite=v;},box:"#nextDoseBox",due:"#dueEaa",ics:"#btnIcs",empty:"Nenhuma droga ativa no ciclo.",
-    icsFile:"control_doses.ics",icsCount:14,icsPrefix:"Dose: ",
+    getSel:()=>selectedSite,setSel:v=>{selectedSite=v;},box:"#nextDoseBox",due:"#dueEaa",empty:"Nenhuma droga ativa no ciclo.",
     sub:(k,last,cad)=>`cad. ${fmtV(cad,1)}d · última: ${fmtDate(last.date)}${last.site?" · "+last.site:""}`},
   glp1:{list:()=>db.glp1,def:n=>glpDrugByName(n),filter:null,cad:7,sites:GLP1_SITES,grid:"#gSiteGrid",
-    getSel:()=>gSelectedSite,setSel:v=>{gSelectedSite=v;},box:"#gNextBox",due:"#dueGlp",ics:"#gIcs",empty:"Nenhum análogo ativo no ciclo.",
-    icsFile:"control_glp1.ics",icsCount:8,icsPrefix:"GLP-1: ",
+    getSel:()=>gSelectedSite,setSel:v=>{gSelectedSite=v;},box:"#gNextBox",due:"#dueGlp",empty:"Nenhum análogo ativo no ciclo.",
     sub:(k,last,cad)=>{const hist=db.glp1.filter(i=>i.drug===k).sort((a,b)=>new Date(b.date)-new Date(a.date));let n=0;for(const h of hist){if(h.doseMg===last.doseMg)n++;else break;}
       // M4 (v5.40): fatos para a consulta — semanas nesta dose e sintomas da última semana (sem sugerir conduta).
       const f=tolFacts(k),wk=f.st?" · "+fmtN(f.st.weeks,1)+" sem":"";
@@ -3461,7 +3457,6 @@ function renderNextFor(kind){
   const byDrug=lastByDrug(K.list(),K.filter?(i=>K.filter(i)):null);
   const keys=Object.keys(byDrug).filter(k=>drugActive(k,kind,byDrug[k].date));
   const off=Object.keys(byDrug).filter(k=>!keys.includes(k));
-  $(K.ics).style.display=keys.length?"block":"none";
   if(!keys.length){box.innerHTML='<div class="empty">'+(off.length?K.empty:"Sem aplicações registradas.")+'</div>'+offCycleHTML(off,byDrug);renderDueBanner(K.due,[]);return;}
   box.innerHTML="";const due=[];
   keys.forEach(k=>{
@@ -3476,24 +3471,6 @@ function renderNextFor(kind){
   });
   box.insertAdjacentHTML("beforeend",offCycleHTML(off,byDrug));
   renderDueBanner(K.due,due);
-}
-function exportICS(kind){
-  const K=DOSE_KIND[kind];
-  const byDrug=lastByDrug(K.list(),K.filter?(i=>K.filter(i)):null);
-  Object.keys(byDrug).forEach(k=>{if(!drugActive(k,kind,byDrug[k].date))delete byDrug[k];});
-  const pad=n=>String(n).padStart(2,"0");
-  const f=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+pad(d.getUTCMinutes())+"00Z";
-  let ics="BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Control//PT-BR//\r\nCALSCALE:GREGORIAN\r\n";
-  Object.keys(byDrug).forEach(k=>{
-    const d=K.def(k)||{},cad=Math.max(1,Math.round(d.cadence||K.cad));
-    const next=new Date(new Date(byDrug[k].date).getTime()+(d.cadence||K.cad)*864e5);next.setHours(8,0,0,0);
-    ics+="BEGIN:VEVENT\r\nUID:"+uid()+"@control\r\nDTSTAMP:"+f(new Date())+"\r\nDTSTART:"+f(next)+
-      "\r\nRRULE:FREQ=DAILY;INTERVAL="+cad+";COUNT="+K.icsCount+"\r\nSUMMARY:"+K.icsPrefix+k+(d.doseTarget?" "+d.doseTarget+"mg":"")+
-      "\r\nDESCRIPTION:Aplicacao agendada (Control)\r\nEND:VEVENT\r\n";
-  });
-  ics+="END:VCALENDAR";
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download=K.icsFile;a.click();
-  toast("Calendário .ics gerado ✓");
 }
 // Atalhos com os nomes antigos (chamadores não mudam)
 function suggestSite(){return suggestSiteFor("eaa");}
@@ -3707,9 +3684,6 @@ function renderDueBanner(sel,due){
   const txt=due.map(x=>x.dd<0?`${esc(x.k)} (${-x.dd}d atrasada)`:esc(x.k)).join(" · ");
   el.innerHTML=`<div class="note warn" style="margin-top:0;margin-bottom:12px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>Dose esperada ainda não registrada: <b>${txt}</b></div>`;
 }
-// ICS export
-$("#btnIcs").onclick=()=>exportICS("eaa");
-$("#gIcs").onclick=()=>exportICS("glp1");
 
 // ---------- DIÁRIO ----------
 let diaDate=todayInput();
@@ -4175,7 +4149,7 @@ function tolFacts(drug){
 }
 function renderGlpTol(){
   const el=$("#gTolList");if(!el)return;
-  const ls=db.glp1sym.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,20);
+  const ls=db.glp1sym.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,20);setText("gTolCount",db.glp1sym.length?String(db.glp1sym.length):"");
   if(!ls.length){el.innerHTML='<div class="empty">Nenhum registro. O Resumo pede a tolerância nos 3 dias depois de cada dose.</div>';return;}
   el.innerHTML="";
   ls.forEach(s=>{const sx=[s.nausea>0?"náusea"+(s.nausea>1?" "+s.nausea:""):null,...(s.sx||[]).map(x=>x.toLowerCase())].filter(Boolean);
@@ -4830,7 +4804,7 @@ function renderBioChart(){
 }
 function renderBioList(){
   const el=$("#bioList");if(!el)return;
-  const b=db.biometrics.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const b=db.biometrics.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));setText("bioCount",b.length?String(b.length):"");
   // Alerta de biometria — dias desde a última vs. intervalo configurado
   const due=$("#bioDue");
   if(due){
@@ -6007,7 +5981,7 @@ function renderPressure(){
     const lg=baseOpts.plugins.legend;
     mkChart("chBP",{panDates:pts.map(p=>p.date),type:"line",data:{labels:pts.map(p=>fmtDate(p.date)),datasets:ds},
       options:{...baseOpts,plugins:{...baseOpts.plugins,legend:{...lg,labels:{...lg.labels,filter:(it,d)=>!d.datasets[it.datasetIndex].noLegend}}},scales:{x:baseOpts.scales.x,y:leftY("mmHg / bpm",{beginAtZero:false})}}});}
-  const el=$("#bpList");el.innerHTML="";
+  const el=$("#bpList");el.innerHTML="";setText("bpCount",list.length?String(list.length):"");
   list.slice(0,30).forEach(p=>{
     const c=bpClass(p.sys,p.dia,bpCtxOf(p));
     const row=document.createElement("div");row.className="log-item";
@@ -7453,6 +7427,7 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))
   let i192,i512;try{i192=makeIcon(192);i512=makeIcon(512);}catch(e){}
   const manifest={name:"Control — Monitor",short_name:"Control",display:"standalone",background_color:"#121417",theme_color:"#121417",start_url:"./",icons:i192?[{src:i192,sizes:"192x192",type:"image/png"},{src:i512,sizes:"512x512",type:"image/png"}]:[]};
   const ml=document.createElement("link");ml.rel="manifest";ml.href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/json"}));document.head.appendChild(ml);
+  if(i192){const li=document.createElement("link");li.rel="icon";li.type="image/png";li.href=i192;document.head.appendChild(li);}
   if(i192){const at=document.createElement("link");at.rel="apple-touch-icon";at.href=i192;document.head.appendChild(at);}
 })();
 </script>

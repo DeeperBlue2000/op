@@ -1289,7 +1289,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v6.90</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.00</div>
 </section>
 
 </main>
@@ -2221,6 +2221,23 @@ function dietaKcal(log,ate,n){
   return o;
 }
 
+// v7.00 (Dieta v1.00): o plano de refeições é do app Dieta. plano = data->plano da dieta_data ({em, folga:[{R,nome,hora}],
+// plantao:[…]|null}); cardapio = data->cardapio. A proteína esperada de cada refeição é a da primeira opção do cardápio
+// no tipo do dia (opção marcada para o tipo, depois as sem marca; a mesma regra do dtPlanoProt de lá). Devolve
+// {em, folga:[{id,name,time,prot}], plantao:[…]|null} no formato do settings.mealPlan, ou null quando o Dieta não tem plano.
+function dietaPlano(plano,cardapio){
+  const o=plano&&typeof plano==="object"?plano:{};
+  const lista=a=>{const out=[];if(!Array.isArray(a))return out;for(let i=0;i<Math.min(8,a.length);i++){const m=a[i]||{};if(m.R!=="R"+(i+1))break;out.push(m);}return out;};
+  const f=lista(o.folga);if(!(+o.em>0)||!f.length)return null;
+  const t=Array.isArray(o.plantao)?lista(o.plantao):[];
+  const ops=Object.values(cardapio&&typeof cardapio==="object"&&!Array.isArray(cardapio)?cardapio:{}).filter(c=>c&&!c.off&&Array.isArray(c.itens)&&c.itens.length);
+  const prot=(R,tipo)=>{const os=ops.filter(c=>c.R===R&&(!c.dia||c.dia===tipo)).sort((a,b)=>(a.dia?0:1)-(b.dia?0:1)||(a.ord||0)-(b.ord||0)||String(a.nome).localeCompare(String(b.nome)));
+    return os.length?Math.round(os[0].itens.reduce((s,i)=>s+(+i.p||0),0)):null;};
+  const hora=h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(h||""))?String(h):"";
+  const conv=(l,tipo)=>l.map(m=>({id:m.R,name:String(m.nome||"").trim().slice(0,40),time:hora(m.hora),prot:prot(m.R,tipo)}));
+  return {em:+o.em,folga:conv(f,"folga"),plantao:t.length?conv(t,"plantao"):null};
+}
+
 // ---------- Sono do relógio (Samsung Health, v6.47) ----------
 // Arquivo da skill laudo-control (scripts/samsung.mjs, a partir do pacote "Baixar dados pessoais"): {formato:"control-sono",
 //  versao:1, gerado, fonte:{app, desde}, noites:[{dia, deitar?, acordar?, min?, cochilo?, fc?, fcMin?, hrv?, spo2?, spo2Min?,
@@ -2724,14 +2741,27 @@ async function trkPull(force){
 // Mesmo login. Lê o _syncTs; baixa data->log quando ele muda. Nunca escreve na dieta_data. Registro manual vence (dietaLogPatch).
 const DTA_SEEN_KEY="control_dta_seen",DTA_DAYS=14;
 let _dtaBusy=false;
+// v7.00: grava o plano lido do Dieta em settings (mealPlan = folga, mealPlanPlantao, meals, mealSrc:"dieta"). Mantém
+// as entradas além das do Dieta (o migrate repõe R1–R6 do padrão), para não regravar a cada leitura. true = mudou.
+function dietaPlanoApply(dp){
+  if(!dp)return false;const s=db.settings,n=dp.folga.length,extra=(s.mealPlan||[]).filter(m=>+String(m.id).slice(1)>n);
+  const cur={meals:s.meals,mealPlan:(s.mealPlan||[]).slice(0,n),mealPlanPlantao:s.mealPlanPlantao||null,mealSrc:s.mealSrc||null};
+  const nv={meals:n,mealPlan:dp.folga,mealPlanPlantao:dp.plantao,mealSrc:"dieta"};
+  if(JSON.stringify(cur)===JSON.stringify(nv))return false;
+  Object.assign(s,nv,{mealPlan:[...dp.folga,...extra]});return true;
+}
 async function dtaPull(force){
   const c=sbClient();if(!c||!_sbUser||_dtaBusy)return;_dtaBusy=true;
   try{
     const {data:t,error:e1}=await c.from("dieta_data").select("ts:data->_syncTs").eq("user_id",_sbUser.id).maybeSingle();
     if(e1||!t)return;
     const ts=String(t.ts??0);if(!force&&ts===localStorage.getItem(DTA_SEEN_KEY))return;
-    const {data,error}=await c.from("dieta_data").select("log:data->log,dias:data->dias").eq("user_id",_sbUser.id).maybeSingle();
-    if(error||!data||!data.log||typeof data.log!=="object")return;
+    const {data,error}=await c.from("dieta_data").select("log:data->log,dias:data->dias,plano:data->plano,cardapio:data->cardapio").eq("user_id",_sbUser.id).maybeSingle();
+    if(error||!data)return;
+    // v7.00: o plano de refeições vem do Dieta (horários da folga e do plantão, proteína esperada pelo cardápio)
+    const pl=dietaPlanoApply(dietaPlano(data.plano,data.cardapio));
+    if(pl){afterDiet();renderMealPlanEditor();toast("Dieta: plano de refeições atualizado");}
+    if(!data.log||typeof data.log!=="object"){try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}return;}
     const pt=dietaLogPatch(db.diet.log,data.log,dkey(addDays(today12(),-DTA_DAYS)),pulseG(),data.dias);
     try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}
     const n=pt.add.length+pt.upd.length+pt.del.length;if(!n&&!pt.kcal.length)return;
@@ -2939,7 +2969,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="6.90";
+const APP_VERSION="7.00";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -2979,7 +3009,7 @@ function fresh(){
     labMarkers:[],changes:[],mrpa:[],consults:[],suppVersions:[{id:"v0",date:todayInput(),base:true,schedule:JSON.parse(JSON.stringify(sched))}],
     settings:{warnDays:5,cycleMode:true,currentPhase:"Hipertrofia 2026-Q2",currentPhaseType:"blast",refs:JSON.parse(JSON.stringify(DEFAULT_REFS)),refsRev:REFS_REV,waterTarget:4000,examDays:120,bioDays:30,bpDays:30,palRev:PAL_REV,heightCm:176,albumin:4.3,
       birthDate:null,inbodyOnly:false,bpTarget:{sys:130,dia:80},spo2:{cut:90,share:50},cvRisk:null,labRepairSkip:[],
-      protein:{perKg:2.0,pulseG:30},mealPlan:JSON.parse(JSON.stringify(DEFAULT_MEALPLAN)),suppRules:JSON.parse(JSON.stringify(DEFAULT_SUPP_RULES)),
+      protein:{perKg:2.0,pulseG:30},mealPlan:JSON.parse(JSON.stringify(DEFAULT_MEALPLAN)),mealPlanPlantao:null,mealSrc:null,suppRules:JSON.parse(JSON.stringify(DEFAULT_SUPP_RULES)),
       mrpaProto:"7x2",consultQ:{endo:"",cardio:"",andro:""},donation:{minDays:60,maxYear:4},chgSkip:[],
       goals:{weight:null,bf:null,lean:null,fat:null,deadline:null,basis:null},
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
@@ -3051,6 +3081,8 @@ function migrate(r){
   if(!s.protein)s.protein={perKg:2.0,pulseG:30};
   if(!Array.isArray(s.mealPlan))s.mealPlan=JSON.parse(JSON.stringify(DEFAULT_MEALPLAN));
   DEFAULT_MEALPLAN.forEach(m=>{if(!s.mealPlan.some(x=>x.id===m.id))s.mealPlan.push({...m});});
+  if(!Array.isArray(s.mealPlanPlantao))s.mealPlanPlantao=null;   // v7.00: plano do Dieta no dia de plantão
+  if(s.mealSrc!=="dieta")s.mealSrc=null;                          // "dieta" = refeições lidas do app Dieta
   if(!Array.isArray(s.suppRules))s.suppRules=JSON.parse(JSON.stringify(DEFAULT_SUPP_RULES));
   if(!MRPA_PROTOS[s.mrpaProto])s.mrpaProto="7x2";
   if(!s.consultQ)s.consultQ={endo:"",cardio:"",andro:""};
@@ -3700,7 +3732,7 @@ function applyDiaryCollapse(){
   setCollap("#cardSono",dd.sleepH!=null||dd.sleepQ!=null); // colapsa se preenchido
   setCollap("#cardTreino",!!trainEntry(diaDate));          // colapsa se registrado
   // Linha do dia (v5.40): fecha só com o dia completo — proteína em todas as N refeições e todos os suplementos obrigatórios.
-  {const pr=dayProt(diaDate),tot=scheduleTotal();setCollap("#cardLinha",mealKeys(diaDate).slice(0,mealsN()).every(R=>pr[R]!=null)&&takenCount(diaDate)>=tot);}
+  {const pr=dayProt(diaDate),tot=scheduleTotal();setCollap("#cardLinha",mealKeys(diaDate).slice(0,mealsOn(diaDate)).every(R=>pr[R]!=null)&&takenCount(diaDate)>=tot);}
 }
 $("#diaDate").onchange=e=>{diaDate=e.target.value||todayInput();renderDiaryAll();};
 // Barra de dia (F2.8): ◀ ▶ trocam o dia; "hoje" volta; tocar na data abre o seletor nativo.
@@ -3809,7 +3841,10 @@ function markBlock(bid,k=diaDate){
 // (blk.meal) fica no horário dela e "Marcar os dois" registra os dois. Regras de distância (ferro × cálcio, zinco,
 // magnésio, NAC) são conferidas no plano e avisam no horário que conflita.
 const pulseG=()=>(db.settings.protein||{}).pulseG||30;
-const mealPlan=R=>(db.settings.mealPlan||[]).find(m=>m.id===R)||{id:R,name:"",time:"",prot:null};
+// v7.00: no dia de plantão (pelo ciclo), vale o plano de plantão vindo do Dieta, quando ele existe
+const mealPlantao=k=>{const p=db.settings.mealPlanPlantao;return !!(k&&Array.isArray(p)&&p.length&&isPlantao(rawPlan(k)));};
+const mealPlanOf=k=>mealPlantao(k)?db.settings.mealPlanPlantao:(db.settings.mealPlan||[]);
+const mealPlan=(R,k)=>mealPlanOf(k).find(m=>m.id===R)||{id:R,name:"",time:"",prot:null};
 const dayProt=k=>{const e=dietEntry(k);return (e&&e.prot)||{};};
 // Grava a proteína da refeição. meals[R] continua sendo o pulso (≥ limiar), para o histórico e versões antigas.
 function setMealProt(R,g,k){const e=db.diet.log[k]||(db.diet.log[k]={});e.prot=e.prot||{};e.meals=e.meals||{};
@@ -3822,17 +3857,17 @@ function dietaDayTxt(k){const v=(dietEntry(k)||{}).dieta;if(!v)return "";
   return `<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Dieta: <span class="mono">${fmtN(v.kcal,0)} kcal · C ${fmtN(v.c,0)} g · G ${fmtN(v.l,0)} g</span> · ${v.completo?"dia completo":"registro parcial"}</div>`;}
 function linhaRows(k){
   const rows=[],ms=mealKeys(k);
-  ms.forEach(R=>rows.push({key:R,time:mealPlan(R).time||"",meal:R,blocks:[]}));
+  ms.forEach(R=>rows.push({key:R,time:mealPlan(R,k).time||"",meal:R,blocks:[]}));
   (db.suppSchedule||[]).forEach(b=>{const r=b.meal&&rows.find(x=>x.meal===b.meal);if(r)r.blocks.push(b);else rows.push({key:b.id,time:b.time||"",meal:null,blocks:[b]});});
   rows.forEach(r=>{if(!r.time&&r.blocks.length)r.time=r.blocks[0].time;});
   return rows.sort((a,b)=>(hmMin(a.time)??9999)-(hmMin(b.time)??9999));
 }
 function linhaTimes(k){const t={};(db.suppSchedule||[]).forEach(b=>b.items.forEach(it=>{const m=hmMin(b.time);if(m!=null)t[it.id]=m;}));
-  mealKeys(k).forEach(R=>{const m=hmMin(mealPlan(R).time);if(m!=null)t[R]=m;});return t;}
+  mealKeys(k).forEach(R=>{const m=hmMin(mealPlan(R,k).time);if(m!=null)t[R]=m;});return t;}
 function linhaName(id){if(/^R\d$/.test(id)){const p=mealPlan(id);return id+(p.name?" ("+p.name.toLowerCase()+")":"");}
   for(const b of db.suppSchedule||[]){const it=b.items.find(x=>x.id===id);if(it)return it.name.split(/\s\d|\s\(/)[0];}return id;}
 function mealCtl(R,k,prot){
-  const box=document.createElement("div");box.className="ln-meal";const v=prot[R],p=mealPlan(R),pg=pulseG();
+  const box=document.createElement("div");box.className="ln-meal";const v=prot[R],p=mealPlan(R,k),pg=pulseG();
   const set=g=>{const prev=prot[R]??null;setMealProt(R,g,k);afterDiet();toast(g==null?R+" sem registro":R+" · "+fmtV(g,0)+" g ✓",()=>{setMealProt(R,prev,k);afterDiet();});};
   const chip=(lbl,fn,cls)=>{const b=document.createElement("button");b.type="button";b.className="chip-btn"+(cls?" "+cls:"");b.textContent=lbl;b.onclick=fn;box.appendChild(b);return b;};
   if(v!=null){const de=((dietEntry(k)||{}).protSrc||{})[R]==="dieta";
@@ -3861,7 +3896,7 @@ function renderLinha(){
   const k=diaDate||todayInput(),isToday=k===todayInput(),supps=(db.daily[k]||{}).supps||{},prot=dayProt(k),pg=pulseG();
   if(suppManualDay!==k){suppManual={};lnOpen={};suppManualDay=k;}
   // N1: total do dia contra a meta em g/kg (definida com a nutricionista) e pulsos calculados.
-  const pd=proteinDay(prot,pg),goal=proteinGoal(),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsN();
+  const pd=proteinDay(prot,pg),goal=proteinGoal(),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsOn(k);
   $("#protBox").innerHTML=`<div class="prot-big"><b>${fmtV(pd.total,0)}</b><span>${goal.g?"/ "+goal.g+" g de proteína":"g de proteína"}</span></div>`+
     `<div class="bar" style="height:8px"><i style="width:${pct}%;background:${pct>=100?PAL.green:PAL.amber}"></i></div>`+
     `${dietaDayTxt(k)}<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+fmtN(db.settings.protein.perKg,1)+" g/kg × "+fmtN(goal.kg,1)+" kg"+(pd.total<goal.g?" · faltam "+fmtV(goal.g-pd.total,0)+" g":" · meta batida"):"meta em g/kg: registre o peso"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
@@ -3878,7 +3913,7 @@ function renderLinha(){
     const mealDone=!r.meal||prot[r.meal]!=null,blkDone=bst.every(s=>s.complete),done=mealDone&&blkDone;
     const future=isToday&&i>cur,late=isToday&&i<cur&&!done,now=i===cur;
     const row=document.createElement("div");row.className="ln-row"+(done?" done":"")+(late?" late":"")+(now&&!done?" now":"");
-    const p=r.meal?mealPlan(r.meal):null,title=[r.meal?r.meal+(p.name?" · "+p.name:""):"",...r.blocks.map(b=>b.name)].filter(Boolean).join(" + ");
+    const p=r.meal?mealPlan(r.meal,k):null,title=[r.meal?r.meal+(p.name?" · "+p.name:""):"",...r.blocks.map(b=>b.name)].filter(Boolean).join(" + ");
     row.innerHTML=`<div class="ln-time">${esc(r.time||"—")}</div><div class="ln-dot"><i></i></div><div class="ln-body"><div class="ln-title">${done?"✓ ":""}${esc(title)}${now&&!done?'<span class="supp-now">agora</span>':""}</div></div>`;
     const body=row.querySelector(".ln-body");
     if(r.meal)body.appendChild(mealCtl(r.meal,k,prot));
@@ -3906,12 +3941,16 @@ function renderLinha(){
 }
 // Plano de refeições (nome, horário, proteína padrão), meta em g/kg, limiar do pulso e regras de distância.
 function renderMealPlanEditor(){
-  const el=$("#mealPlanEditor");if(!el)return;const pr=db.settings.protein,n=mealsN();
-  const rows=(db.settings.mealPlan||[]).slice(0,n).map(m=>`<div class="mp-row"><b>${m.id}</b><input data-id="${m.id}" data-f="name" value="${esc(m.name||"")}" placeholder="nome">`+
+  const el=$("#mealPlanEditor");if(!el)return;const pr=db.settings.protein,n=mealsN(),dt=db.settings.mealSrc==="dieta";
+  // v7.00: com o plano vindo do Dieta, a lista é só leitura (mude no Dieta, Mais › Plano do dia)
+  const ro=l=>l.map(m=>`<div class="mp-row"><b>${m.id}</b><span>${esc(m.name||"")}</span><span class="mono">${esc(m.time||"—")}</span><span class="mono">${m.prot!=null?fmtV(m.prot,0)+" g":"—"}</span></div>`).join("");
+  const pp=db.settings.mealPlanPlantao;
+  const rows=dt?`<div class="muted" style="font-size:var(--fs-1);margin:2px 0 4px">Folga</div>${ro((db.settings.mealPlan||[]).slice(0,n))}`+(Array.isArray(pp)&&pp.length?`<div class="muted" style="font-size:var(--fs-1);margin:8px 0 4px">Plantão</div>${ro(pp)}`:"")+
+    `<div class="note" style="margin-top:8px">As refeições e os horários vêm do app Dieta (Mais › Plano do dia), e a proteína padrão é a do cardápio de lá. Mude por lá.</div>`:(db.settings.mealPlan||[]).slice(0,n).map(m=>`<div class="mp-row"><b>${m.id}</b><input data-id="${m.id}" data-f="name" value="${esc(m.name||"")}" placeholder="nome">`+
     `<input data-id="${m.id}" data-f="time" type="time" value="${esc(m.time||"")}"><input data-id="${m.id}" data-f="prot" type="text" inputmode="numeric" class="num" value="${m.prot??""}" placeholder="g"></div>`).join("");
   el.innerHTML=`<div class="grid2"><div class="field"><label>Meta de proteína (g/kg)</label><input id="mpPerKg" type="text" inputmode="decimal" class="num" value="${pr.perKg??""}"></div>`+
     `<div class="field"><label>Pulso a partir de (g)</label><input id="mpPulse" type="text" inputmode="numeric" class="num" value="${pr.pulseG??""}"></div></div>`+
-    `<div class="muted" style="font-size:var(--fs-1);margin-bottom:6px">Refeição · nome · horário · proteína padrão do plano (g). A meta e o limiar vêm da nutricionista.</div>${rows}`;
+    (dt?"":`<div class="muted" style="font-size:var(--fs-1);margin-bottom:6px">Refeição · nome · horário · proteína padrão do plano (g). A meta e o limiar vêm da nutricionista.</div>`)+rows;
   $("#mpPerKg").onchange=e=>{const v=parseFloat(e.target.value);pr.perKg=v>0&&v<5?v:pr.perKg;save();renderLinha();renderMealPlanEditor();};
   $("#mpPulse").onchange=e=>{const v=parseFloat(e.target.value);pr.pulseG=v>0&&v<100?v:pr.pulseG;save();renderLinha();renderMealPlanEditor();refreshViews(["habitos"]);};
   el.querySelectorAll(".mp-row input").forEach(i=>i.onchange=()=>{const m=db.settings.mealPlan.find(x=>x.id===i.dataset.id),f=i.dataset.f;if(!m)return;
@@ -6787,7 +6826,8 @@ function renderTrainHeat(){buildHeat("#trainHeat",(k)=>{const e=trainEntry(k);if
 // Nº de refeições do plano (Dados › Configurações). Faixas de pulso escalam com ele: bom ≥ ⌈2N/3⌉, médio ≥ ⌈N/3⌉
 // (N=6 → 4+/2–3/0–1, como antes). pulseCount conta TODAS as refeições marcadas — histórico com R6 é preservado.
 function mealsN(){return Math.min(8,Math.max(1,db.settings.meals||6));}
-function mealKeys(k){const n=mealsN(),ks=[];for(let i=1;i<=n;i++)ks.push("R"+i);const e=k&&dietEntry(k);
+function mealsOn(k){return mealPlantao(k)?Math.min(8,db.settings.mealPlanPlantao.length):mealsN();}   // v7.00: refeições do dia (plantão pode ter outro número)
+function mealKeys(k){const n=mealsOn(k),ks=[];for(let i=1;i<=n;i++)ks.push("R"+i);const e=k&&dietEntry(k);
   if(e&&e.meals)Object.keys(e.meals).filter(R=>e.meals[R]&&!ks.includes(R)).sort().forEach(R=>ks.push(R)); // extra marcada no dia
   return ks;}
 function pulseBands(){const n=mealsN();return {good:Math.ceil(2*n/3),mid:Math.ceil(n/3)};}
@@ -6963,7 +7003,7 @@ $("#saveSet").onclick=()=>{
    db.settings.currentPhase=n;db.settings.currentPhaseType=t;}
   db.settings.warnDays=+$("#setWarn").value||5;
   db.settings.waterTarget=+$("#setWater").value||4000;
-  db.settings.meals=Math.min(8,Math.max(1,Math.round(+$("#setMeals").value)||6));$("#setMeals").value=db.settings.meals;
+  if(db.settings.mealSrc!=="dieta")db.settings.meals=Math.min(8,Math.max(1,Math.round(+$("#setMeals").value)||6));$("#setMeals").value=db.settings.meals;   // v7.00: do Dieta, só leitura
   db.settings.bioDays=+$("#setBio").value||30;
   {const v=parseInt($("#setBp").value,10);db.settings.bpDays=v>=0&&v<=365?v:30;}
   db.settings.heightCm=+$("#setHeight").value||176;
@@ -7052,7 +7092,7 @@ const EXPORT_FIELDS={
   suppSchedule:"Cronograma de suplementos: blocos {id, time, name, note, meal (refeição âncora), items [{id, name, optional (fora do % de adesão)}]}.",
   suppVersions:"Versões datadas do cronograma: {id, date, base?, schedule}.",
   labMarkers:"O que o usuário mudou no catálogo de exames: {id (chave), tracked, target [mín, máx] meta pessoal, src origem da meta, retest dias, custom (marcador próprio com name, grp, unit, ref, tier)}.",
-  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan, donation {minDays, maxYear}, personal, waterTarget, bioDays, bpDays (pressão em casa a cada N dias, U2), spo2 {cut: % da mínima noturna, share: % das noites para o sinal} e ajustes da interface."
+  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan (refeições: id, name, time, prot; desde a v7.00 lidas do app Dieta quando mealSrc = dieta), mealPlanPlantao (as do dia de plantão, do Dieta; null = as mesmas), meals, donation {minDays, maxYear}, personal, waterTarget, bioDays, bpDays (pressão em casa a cada N dias, U2), spo2 {cut: % da mínima noturna, share: % das noites para o sinal} e ajustes da interface."
 };
 function exportDict(){
   const grp=g=>(LAB_GROUPS.find(x=>x[0]===g)||[g,g])[1];
@@ -7334,7 +7374,7 @@ function initAll(){
    const show=k=>g[k]!=null&&(!Array.isArray(g.basis)||!g.basis.length||g.basis.includes(k));
    GOAL_FIELDS.forEach(([k,id])=>{if($(id))$(id).value=show(k)?+(+g[k]).toFixed(2):"";});
    if($("#goalDeadline"))$("#goalDeadline").value=g.deadline||"";goalHints();}
-  $("#setMeals").value=mealsN();
+  $("#setMeals").value=mealsN();$("#setMeals").readOnly=db.settings.mealSrc==="dieta";$("#setMeals").title=db.settings.mealSrc==="dieta"?"Vem do app Dieta (Mais › Plano do dia)":"";
   fillBioHints();
   {const pt=db.settings.personal;$("#ptEnabled").checked=!!pt.enabled;$("#ptPerWeek").value=pt.perWeek;$("#ptStart").value=pt.start||"";$("#ptInitial").value=pt.initial||0;}
   rebuildLabForm();fillTrendMarker();   // v5.40: catálogo pode ter mudado (importação, sincronização)

@@ -1289,7 +1289,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.22</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.23</div>
 </section>
 
 </main>
@@ -2841,7 +2841,10 @@ async function trkPull(force){
 }
 // ---- DIETA (v6.60): a proteína registrada no app Dieta preenche a da refeição aqui (somente leitura da dieta_data) ----
 // Mesmo login. Lê o _syncTs; baixa data->log quando ele muda. Nunca escreve na dieta_data. Registro manual vence (dietaLogPatch).
-const DTA_SEEN_KEY="control_dta_seen2",DTA_DAYS=RECONC_DAYS;
+// EV0.14 (CX-30, v7.23): seen3 força uma reimportação completa (120 dias) na primeira leitura depois de atualizar, para
+// corrigir a proteína gravada arredondada (29,6 → 30 g, pulso) pelas versões anteriores sem esperar mudança no Dieta.
+const DTA_SEEN_KEY="control_dta_seen3",DTA_DAYS=RECONC_DAYS;
+try{localStorage.removeItem("control_dta_seen2");}catch(e){}
 let _dtaBusy=false;
 // v7.00: grava o plano lido do Dieta em settings (mealPlan = folga, mealPlanPlantao, meals, mealSrc:"dieta"). Mantém
 // as entradas além das do Dieta (o migrate repõe R1–R6 do padrão), para não regravar a cada leitura. true = mudou.
@@ -3075,7 +3078,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.22";
+const APP_VERSION="7.23";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[

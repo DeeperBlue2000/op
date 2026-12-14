@@ -317,7 +317,7 @@ button.cyc-row{cursor:pointer}
 .row-actions .pend-input{flex:1;max-width:140px;padding:8px 10px;font-size:var(--fs-4);min-height:44px}
 .subnav{display:flex;gap:4px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
 .subnav::-webkit-scrollbar{display:none}
-.subnav button{flex:1;min-width:max-content;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font:600 var(--fs-3) 'IBM Plex Sans',sans-serif;padding:8px 12px;border-radius:var(--r-pill);min-height:44px}   /* CX-22 (v7.11): alvo de 44 px */
+.subnav button{flex:1;min-width:max-content;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font:600 var(--fs-3) 'IBM Plex Sans',sans-serif;padding:8px 12px;border-radius:var(--r-pill);min-height:48px}   /* CX-22 (v7.11: 44 px; v7.22, EV0.11: 48 px, o alvo móvel do Control) */
 .subnav button.on{background:var(--act);border-color:var(--act);color:var(--on-act)}
 #v-bio[data-sec] .card[data-sec]{display:none}
 #v-bio[data-sec="corpo"] .card[data-sec="corpo"],#v-bio[data-sec="exames"] .card[data-sec="exames"],#v-bio[data-sec="cardio"] .card[data-sec="cardio"],#v-bio[data-sec="subjetivo"] .card[data-sec="subjetivo"]{display:block}
@@ -510,6 +510,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
   <div class="card">
     <h2>Fechar o dia <span class="hint" id="ritualStreak"></span></h2>
+    <p class="muted" id="ritualRegra" style="font-size:var(--fs-1);margin:-4px 0 10px">A sequência conta o dia com treino ou descanso registrado e a alimentação avaliada aqui (No plano, Parcial ou Fora) ou o dia fechado no Dieta.</p>
     <div id="ritualBox"></div>
   </div>
   <div class="card collapsible collap" id="ptCard">
@@ -1288,7 +1289,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.21</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.22</div>
 </section>
 
 </main>
@@ -1799,6 +1800,15 @@ function protDiaEstado(dl){
   if(d.dieta&&+d.dieta.n>0)return d.dieta.completo?"fechado":"parcial";
   return d.prot&&Object.keys(d.prot).length?"manual":null;
 }
+// EV0.9 (CX-16, v7.22): texto da proteína do dia na Linha. "Meta batida" ou "faltaram" só com o dia fechado no Dieta;
+// aberto lá, ou só com registro manual aqui (não se sabe se o dia está completo), mostra o total sem julgar.
+function protJulga(est,total,meta){
+  const g=v=>(Math.round(v*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1})+" g";
+  if(est==="fechado")return total>=meta?" · dia fechado · meta batida":" · dia fechado · faltaram "+g(meta-total);
+  if(est==="parcial")return " · dia aberto no Dieta: "+g(total)+" até agora";
+  if(est==="manual")return " · "+g(total)+" anotados aqui, sem dia fechado no Dieta";
+  return "";
+}
 // CX-25 (v7.20): o dia tem anotação alimentar de fato (avaliação do plano, proteína ou pulso marcado, ou registro do
 // Dieta) — o objeto do dia vazio, que sobra quando a refeição importada some, não conta.
 function dietaTemAnot(dl){
@@ -2249,9 +2259,12 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
     if(!Object.keys(src).length)delete d.protSrc;
   }
   for(const k of Object.keys(soma).sort())for(const R of Object.keys(soma[k]).sort()){
-    const g=Math.round(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    // EV0.1 (CX-30, v7.22): a proteína importada fica com uma casa decimal (a dos itens do Dieta), e o pulso compara esse valor,
+    // como o Dieta faz. Antes o Math.round transformava 29,6 g em 30 g e a refeição virava pulso só aqui e no Painel.
+    // Registro já importado arredondado (ou com o pulso antigo) é atualizado na reimportação.
+    const g=r1(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
     if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
-    if(d.prot[R]===g&&src[R]==="dieta")continue;
+    if(d.prot[R]===g&&d.meals[R]===(g>=pg)&&src[R]==="dieta")continue;
     (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
     d.prot[R]=g;d.meals[R]=g>=pg;d.protSrc={...src,[R]:"dieta"};
   }
@@ -3062,7 +3075,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.21";
+const APP_VERSION="7.22";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3942,7 +3955,7 @@ function mealCtl(R,k,prot){
   const set=g=>{const prev=prot[R]??null;setMealProt(R,g,k);afterDiet();toast(g==null?R+" sem registro":R+" · "+fmtV(g,0)+" g ✓",()=>{setMealProt(R,prev,k);afterDiet();});};
   const chip=(lbl,fn,cls)=>{const b=document.createElement("button");b.type="button";b.className="chip-btn"+(cls?" "+cls:"");b.textContent=lbl;b.onclick=fn;box.appendChild(b);return b;};
   if(v!=null){const de=((dietEntry(k)||{}).protSrc||{})[R]==="dieta";
-    box.innerHTML=`<span class="ln-g ${v>=pg?"ok":"low"}">${fmtV(v,0)} g · ${v>=pg?"pulso ✓":"abaixo de "+pg+" g"}${de?" · do Dieta":""}</span>`;chip("alterar",()=>set(null));return box;}
+    box.innerHTML=`<span class="ln-g ${v>=pg?"ok":"low"}">${fmtV(v,v%1?1:0)} g · ${v>=pg?"pulso ✓":"abaixo de "+pg+" g"}${de?" · do Dieta":""}</span>`;chip("alterar",()=>set(null));return box;}
   const y=dayProt(dkey(addDays(new Date(k+"T12:00:00"),-1)))[R];
   if(p.prot!=null)chip("confirmar "+fmtV(p.prot,0)+" g",()=>set(p.prot),"on");
   if(y!=null&&y!==p.prot)chip("igual a ontem · "+fmtV(y,0),()=>set(y));
@@ -3968,9 +3981,9 @@ function renderLinha(){
   if(suppManualDay!==k){suppManual={};lnOpen={};suppManualDay=k;}
   // N1: total do dia contra a meta do app Dieta (CX-24, v7.20) e pulsos calculados.
   const pd=proteinDay(prot,pg),goal=proteinGoal(k),est=protDiaEstado(dietEntry(k)),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsOn(k);
-  $("#protBox").innerHTML=`<div class="prot-big"><b>${fmtV(pd.total,0)}</b><span>${goal.g?"/ "+goal.g+" g de proteína":"g de proteína"}</span></div>`+
-    `<div class="bar" style="height:8px"><i style="width:${pct}%;background:${pct>=100?PAL.green:PAL.amber}"></i></div>`+
-    `${dietaDayTxt(k)}<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+goal.g+" g (Dieta)"+(pd.total<goal.g?(est==="parcial"?" · dia aberto no Dieta: "+fmtV(pd.total,0)+" g registrados até agora":" · faltam "+fmtV(goal.g-pd.total,0)+" g"):" · meta batida"):"sem meta de proteína: defina no Dieta (Mais › Metas do dia)"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
+  $("#protBox").innerHTML=`<div class="prot-big"><b>${fmtV(pd.total,pd.total%1?1:0)}</b><span>${goal.g?"/ "+goal.g+" g de proteína":"g de proteína"}</span></div>`+
+    `<div class="bar" style="height:8px"><i style="width:${pct}%;background:${est!=="fechado"?PAL.muted:pct>=100?PAL.green:PAL.amber}"></i></div>`+
+    `${dietaDayTxt(k)}<div class="muted" style="font-size:var(--fs-1);margin-top:5px;font-family:'IBM Plex Mono',monospace">${goal.g?"meta "+goal.g+" g (Dieta)"+protJulga(est,pd.total,goal.g):"sem meta de proteína: defina no Dieta (Mais › Metas do dia)"} · pulsos ≥ ${pg} g: ${pd.pulses} de ${n}</div>`;
   // N2: linha de horários
   const rows=linhaRows(k),nowM=new Date().getHours()*60+new Date().getMinutes();
   let cur=-1;if(isToday)rows.forEach((r,i)=>{const t=hmMin(r.time);if(t!=null&&t<=nowM)cur=i;});

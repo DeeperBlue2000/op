@@ -1311,7 +1311,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.40</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.41</div>
 </section>
 
 </main>
@@ -1432,23 +1432,31 @@ async function hubDocSync(client,tabela,userId,local,nowMs,device,f){
 
 // ---------------- navegador ----------------
 // Liga o medidor de uso. chave: "<app>_uso" no localStorage; ctx(): nome da tela atual. Devolve {le(), texto()}.
-function hubUsoInicia(chave,ctx){
-  const ler=()=>{try{return hubUsoNorm(JSON.parse(localStorage.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
-  const gravar=r=>{try{localStorage.setItem(chave,JSON.stringify(r));}catch(e){}};
+// amb (só nos testes): {doc, win, ls, agora, intervalo} no lugar de document, window, localStorage, Date.now e setInterval.
+// CX-42 (15/12/2026): o medidor guarda se a tela estava visível (vis). Ao sair (visibilitychange para hidden ou pagehide,
+// em qualquer ordem) conta até aquele instante como visível, uma vez só; antes, o tique já via a página oculta e perdia
+// o trecho desde o último tique (até 15 s por saída).
+function hubUsoInicia(chave,ctx,amb){
+  const A=amb||{},doc=A.doc||document,win=A.win||window,ls=A.ls||localStorage,agoraF=A.agora||(()=>Date.now()),
+    intervalo=A.intervalo||((f,ms)=>setInterval(f,ms));
+  const ler=()=>{try{return hubUsoNorm(JSON.parse(ls.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
+  const gravar=r=>{try{ls.setItem(chave,JSON.stringify(r));}catch(e){}};
   // aberto em segundo plano: a primeira vez que ficar visível conta como abertura (oculto=1 é "há muito tempo")
-  let desde=Date.now(),toque=Date.now(),oculto=document.visibilityState==="hidden"?1:0;
+  let vis=doc.visibilityState!=="hidden",desde=agoraF(),toque=agoraF(),oculto=vis?0:1;
   const ctxAgora=()=>{try{return String(ctx()||"outro");}catch(e){return "outro";}};
-  const tique=()=>{const agora=Date.now(),ms=hubUsoConta(desde,agora,document.visibilityState==="visible",toque);desde=agora;
+  const conta=visivel=>{const agora=agoraF(),ms=hubUsoConta(desde,agora,visivel,toque);desde=agora;
     if(ms>0)gravar(hubUsoSoma(ler(),hubDia(agora),ctxAgora(),ms));};
-  const abre=()=>{const h=hubDia(Date.now());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
-  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>addEventListener(ev,()=>{toque=Date.now();},{passive:true,capture:true}));
-  document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="hidden"){tique();oculto=Date.now();}
-    else{if(oculto&&Date.now()-oculto>HUB_USO_OCIO)abre();oculto=0;desde=Date.now();toque=Date.now();}});
-  addEventListener("pagehide",tique);
-  setInterval(tique,HUB_USO_TICK);
-  if(document.visibilityState!=="hidden")abre();
-  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(Date.now()))};
+  const tique=()=>conta(vis&&doc.visibilityState!=="hidden");
+  const sai=()=>{if(!vis)return;conta(true);vis=false;oculto=agoraF();};
+  const abre=()=>{const h=hubDia(agoraF());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>win.addEventListener(ev,()=>{toque=agoraF();},{passive:true,capture:true}));
+  doc.addEventListener("visibilitychange",()=>{
+    if(doc.visibilityState==="hidden")sai();
+    else if(!vis){if(oculto&&agoraF()-oculto>HUB_USO_OCIO)abre();vis=true;oculto=0;desde=agoraF();toque=agoraF();}});
+  win.addEventListener("pagehide",sai);
+  intervalo(tique,HUB_USO_TICK);
+  if(vis)abre();
+  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(agoraF()))};
 }
 </script>
 <script id="calc">
@@ -3227,7 +3235,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.40";
+const APP_VERSION="7.41";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[

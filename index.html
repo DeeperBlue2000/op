@@ -650,6 +650,9 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="muted" id="waterTgt">meta —</div>
     </div>
     <div class="bar" style="height:10px"><i id="waterBar" style="width:0%;background:var(--blue)"></i></div>
+    <div id="waterDieta" hidden style="margin-top:13px"><div class="muted" style="font-size:var(--fs-2);margin-bottom:8px" id="waterDietaTxt"></div>
+      <a class="btn btn-ghost" href="../dt/" id="waterDietaBtn" style="width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Registrar no Dieta</a></div>
+    <div id="waterCtl">
     <div class="grid3" style="margin-top:13px">
       <button class="btn btn-ghost btn-sm" data-add="250" style="width:100%">+250 ml</button>
       <button class="btn btn-ghost btn-sm" data-add="500" style="width:100%">+500 ml</button>
@@ -658,6 +661,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="grid2" style="margin-top:9px">
       <div class="water-custom"><input id="waterMl" type="text" inputmode="numeric" class="num" placeholder="outra (ml)" aria-label="Outra quantidade de água em ml"><button class="btn btn-ghost btn-sm" id="waterAdd" aria-label="Adicionar quantidade">+</button></div>
       <button class="btn btn-ghost btn-sm" id="waterUndo" style="width:100%;color:var(--red)">↶ Desfazer último</button>
+    </div>
     </div>
   </div>
 
@@ -1236,7 +1240,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Fase atual (nome)</label><input id="setPhase" placeholder="Hipertrofia 2026-Q2"></div>
       <div class="field"><label>Tipo de fase</label><select id="setPhaseType"></select></div>
       <div class="field"><label>Alerta de reuso (dias)</label><input id="setWarn" type="text" inputmode="numeric" class="num" value="5"></div>
-      <div class="field"><label>Meta de água (ml/dia)</label><input id="setWater" type="text" inputmode="numeric" class="num" value="4000"></div>
+      <div class="field"><label>Meta de água (ml/dia)</label><input id="setWater" type="text" inputmode="numeric" class="num" value="4000"><div class="muted" id="setWaterNota" style="font-size:var(--fs-2);margin-top:4px" hidden></div></div>
       <div class="field"><label>Refeições por dia (pulsos)</label><input id="setMeals" type="text" inputmode="numeric" class="num" min="1" max="8" value="6"></div>
       <div class="field"><label>Intervalo de biometria (dias)</label><input id="setBio" type="text" inputmode="numeric" class="num" value="30"></div>
       <div class="field"><label>Pressão em casa a cada (dias · 0 = só antes da consulta)</label><input id="setBp" type="text" inputmode="numeric" class="num" value="30"></div>
@@ -1323,7 +1327,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.53</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.64</div>
 </section>
 
 </main>
@@ -1940,7 +1944,8 @@ const proteinTarget=(perKg,kg)=>perKg>0&&kg>0?Math.round(perKg*kg):null;
 // dieta_data, a cópia guardada em settings.dietaProt = {p, em, hist:[{de, em, p?}]} (só leitura aqui, como o plano).
 function dietaProtCopia(metas,hist){
   const M=metas&&typeof metas==="object"?metas:{},pos=v=>+v>0?Math.round(+v):null;
-  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||"")))
+  // v7.62 (CX-123): registro só de água ({de, agua}) não é histórico de metas alimentares (regra do dtMetasEm do Dieta)
+  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&["kcal","p","c","l"].some(k=>k in x))
     .map(x=>{const o={de:x.de,em:+x.em||0};if("p" in x)o.p=pos(x.p);return o;})
     .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
   return {p:pos(M.p),em:+M.em||0,hist:h};
@@ -1954,6 +1959,52 @@ function dietaProtEm(copia,k,hoje){
   if((hoje&&k>=hoje)||!h.length)return atual;
   let p=null;for(const x of h){if(x.de>k)break;if("p" in x)p=+x.p>0?+x.p:null;}
   return p;
+}
+// CX-27 (v7.60; v7.61 CX-118/CX-121): água registrada no app Dieta a partir do corte. No Dieta tudo fica na coleção agua:
+// copos {id, dia, ml} (o "trazido" {id "ctl-<dia>", origem "control"} é a água que o Control tinha no dia do corte),
+// corte {id "corte-<dia>", corte} (vale o MENOR ativo) e a marca {id "mig-<dia>", mig} (migração feita para aquele corte;
+// apagar o copo trazido não a desfaz). Cópia em settings.dietaAgua =
+// {desde, migrado, dias {k: mL}, meta (metas.agua, só sem histórico), hist [{de, em, agua}]}; null = ainda não passou.
+// Mesma regra do dtAguaDesde/dtAguaDia/dtAguaMetaEm do Dieta.
+function dietaAguaCopia(agua,metas,hist){
+  const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||"")),A=agua&&typeof agua==="object"?agua:{},M=metas&&typeof metas==="object"?metas:{},pos=v=>+v>0?Math.round(+v):null;
+  let desde=null;Object.values(A).forEach(e=>{if(e&&!e.off&&ok(e.corte)&&(!desde||e.corte<desde))desde=e.corte;});
+  if(!desde)return null;
+  // v7.62 (CX-118): copo trazido do Control (origem "control") só conta no corte efetivo, como no dtAguaDia do Dieta
+  // v7.64 (CX-118): ids por aparelho ("corte-<dia>-<sufixo>" etc.); se dois aparelhos trouxeram a água do Control para o
+  // mesmo corte, conta um só (o primeiro por id); a marca vale de qualquer aparelho ({mig: corte} ativo). Como no Dieta.
+  const vivos=Object.values(A).filter(e=>e&&!e.off&&ok(e.dia)&&+e.ml>0);
+  const trazido=vivos.filter(e=>e.origem==="control"&&e.dia===desde).sort((a,b)=>String(a.id)<String(b.id)?-1:1)[0];
+  const dias={};vivos.forEach(e=>{if(e.origem!=="control"||e===trazido)dias[e.dia]=(dias[e.dia]||0)+Math.round(+e.ml);});
+  const migr=Object.values(A).some(e=>e&&!e.off&&e.mig===desde);
+  // v7.63 (CX-125): meta automática "agua-ini-<dia>" só do corte efetivo; no mesmo dia ela fica antes das outras (uma meta
+  // escolhida no Dieta nunca perde para ela); mesma regra do dtAguaHist do Dieta
+  const ini=x=>/^agua-ini-/.test(String(x.id||""));
+  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&ok(x.de)&&"agua" in x&&(!ini(x)||x.de===desde))
+    .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:(ini(b)-ini(a))||(+a.em||0)-(+b.em||0)).map(x=>({de:x.de,em:+x.em||0,agua:pos(x.agua)}));
+  return {desde,migrado:migr,dias,meta:pos(M.agua),hist:h};
+}
+// água do dia k (mL) e quem a guarda: "dieta" a partir do corte (no dia do corte, + a do Control enquanto não foi
+// trazida para lá); "control" antes dele ou sem cópia. daily = db.daily
+function aguaDoDia(daily,copia,k){
+  const c=copia&&copia.desde?copia:null,ctl=+(((daily||{})[k]||{}).water)||0;
+  if(c&&k>=c.desde)return {ml:((c.dias||{})[k]||0)+(k===c.desde&&!c.migrado?ctl:0),fonte:"dieta"};
+  return {ml:ctl,fonte:"control"};
+}
+// dias com água efetiva (aguaDoDia > 0), para a sequência de registro (CX-121): os do Control antes do corte (e no dia do
+// corte enquanto a migração não foi feita) e os do Dieta depois
+function aguaDiasComRegistro(daily,copia){
+  const ks=new Set([...Object.keys(daily||{}),...Object.keys((copia&&copia.dias)||{})]);
+  return [...ks].filter(k=>aguaDoDia(daily,copia,k).ml>0).sort();
+}
+// meta de água (mL) do dia k: a partir do corte, a do Dieta pela regra do dtAguaMetaEm (o último registro do hist com
+// de <= k que traz agua; sem nenhum, metas.agua); sem ela, ou antes do corte, settings.waterTarget (4000)
+function aguaMetaEm(copia,waterTarget,k,hoje){
+  const base=+waterTarget>0?Math.round(+waterTarget):4000,c=copia&&copia.desde?copia:null;
+  if(!c||k<c.desde)return base;
+  const h=Array.isArray(c.hist)?c.hist:[];let v=h.length?null:(+c.meta>0?+c.meta:null);
+  for(const x of h){if(x.de>k)break;v=+x.agua>0?+x.agua:null;}
+  return v||base;
 }
 // CX-16 (v7.20): estado do dia alimentar para julgar a proteína. dl = diet.log[k]. "fechado": o Dieta marcou o dia como
 // completo; "parcial": há registro do Dieta sem o fechamento (não entra na conta de meta); "manual": só anotação feita no
@@ -3100,7 +3151,7 @@ async function dtaPull(force){
     const {data:t,error:e1}=await c.from("dieta_data").select("ts:data->_syncTs").eq("user_id",_sbUser.id).maybeSingle();
     if(e1||!t)return;
     const ts=String(t.ts??0);if(!force&&ts===localStorage.getItem(DTA_SEEN_KEY))return;
-    const {data,error}=await c.from("dieta_data").select("log:data->log,dias:data->dias,plano:data->plano,cardapio:data->cardapio,metas:data->metas,hist:data->hist").eq("user_id",_sbUser.id).maybeSingle();
+    const {data,error}=await c.from("dieta_data").select("log:data->log,dias:data->dias,plano:data->plano,cardapio:data->cardapio,metas:data->metas,hist:data->hist,agua:data->agua").eq("user_id",_sbUser.id).maybeSingle();
     if(error||!data)return;
     // v7.00: o plano de refeições vem do Dieta (horários da folga e do plantão, proteína esperada pelo cardápio)
     const pl=dietaPlanoApply(dietaPlano(data.plano,data.cardapio));
@@ -3108,6 +3159,9 @@ async function dtaPull(force){
     // CX-24 (v7.20): a meta de proteína vem do Dieta (cópia com o histórico, para julgar cada dia pela meta que valia nele)
     const pc=dietaProtCopia(data.metas,data.hist);
     if(JSON.stringify(pc)!==JSON.stringify(db.settings.dietaProt)){db.settings.dietaProt=pc;afterDiet();renderMealPlanEditor();}
+    // CX-27 (v7.60): água do Dieta a partir do corte (cópia só para leitura; o registro é lá)
+    const ac=dietaAguaCopia(data.agua,data.metas,data.hist);
+    if(JSON.stringify(ac)!==JSON.stringify(db.settings.dietaAgua)){db.settings.dietaAgua=ac;save();refreshViews(["diario","habitos"]);renderWaterNota();}
     if(!data.log||typeof data.log!=="object"){try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}return;}
     const pt=dietaLogPatch(db.diet.log,data.log,dkey(addDays(today12(),-DTA_DAYS)),pulseG(),data.dias);
     try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}
@@ -3315,7 +3369,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.53";
+const APP_VERSION="7.64";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3353,7 +3407,7 @@ function fresh(){
     training:{pattern:TRAIN_PATTERN_DEF.slice(),anchor:null,log:{}},diet:{log:{}},
     drugs:DEFAULT_DRUGS.map(d=>({...d})),suppSchedule:sched,glp1Drugs:DEFAULT_GLP1.map(d=>({...d})),
     labMarkers:[],changes:[],mrpa:[],consults:[],suppVersions:[{id:"v0",date:todayInput(),base:true,schedule:JSON.parse(JSON.stringify(sched))}],
-    settings:{warnDays:5,cycleMode:true,currentPhase:"Hipertrofia 2026-Q2",currentPhaseType:"blast",refs:JSON.parse(JSON.stringify(DEFAULT_REFS)),refsRev:REFS_REV,waterTarget:4000,examDays:120,bioDays:30,bpDays:30,palRev:PAL_REV,heightCm:176,albumin:4.3,
+    settings:{warnDays:5,cycleMode:true,currentPhase:"Hipertrofia 2026-Q2",currentPhaseType:"blast",refs:JSON.parse(JSON.stringify(DEFAULT_REFS)),refsRev:REFS_REV,waterTarget:4000,dietaAgua:null,examDays:120,bioDays:30,bpDays:30,palRev:PAL_REV,heightCm:176,albumin:4.3,
       birthDate:null,inbodyOnly:false,bpTarget:{sys:130,dia:80},spo2:{cut:90,share:50},cvRisk:null,labRepairSkip:[],
       protein:{perKg:2.0,pulseG:30},dietaProt:null,mealPlan:JSON.parse(JSON.stringify(DEFAULT_MEALPLAN)),mealPlanPlantao:null,mealSrc:null,suppRules:JSON.parse(JSON.stringify(DEFAULT_SUPP_RULES)),
       mrpaProto:"7x2",consultQ:{endo:"",cardio:"",andro:""},donation:{minDays:60,maxYear:4},chgSkip:[],
@@ -3425,6 +3479,7 @@ function migrate(r){
   if(!Array.isArray(r.suppVersions)||!r.suppVersions.length)                                 // versão-base do cronograma (M2)
     r.suppVersions=[{id:"v0",date:Object.keys(r.daily).sort()[0]||todayInput(),base:true,schedule:JSON.parse(JSON.stringify(r.suppSchedule))}];
   if(!s.protein)s.protein={perKg:2.0,pulseG:30};
+  if(s.dietaAgua===undefined)s.dietaAgua=null;   // CX-27 (v7.60): cópia da água registrada no Dieta (dietaAguaCopia)
   if(s.dietaProt===undefined)s.dietaProt=null;   // CX-24 (v7.20): cópia da meta de proteína do Dieta (perKg fica só para o Dieta ler o pulso, sem uso como meta)
   if(!Array.isArray(s.mealPlan))s.mealPlan=JSON.parse(JSON.stringify(DEFAULT_MEALPLAN));
   DEFAULT_MEALPLAN.forEach(m=>{if(!s.mealPlan.some(x=>x.id===m.id))s.mealPlan.push({...m});});
@@ -4068,14 +4123,19 @@ $("#dayToday").onclick=()=>{diaDate=todayInput();renderDiaryAll();};
 
 // água
 function renderWater(){
-  const d=curDay(false),tgt=db.settings.waterTarget||4000,ml=d.water||0;
+  // CX-27 (v7.60): a partir do corte a água é registrada no Dieta; aqui só o total e a meta lidos de lá e o atalho
+  const ag=aguaDoDia(db.daily,db.settings.dietaAgua,diaDate),tgt=aguaMetaEm(db.settings.dietaAgua,db.settings.waterTarget,diaDate,todayInput()),ml=ag.ml,doDieta=ag.fonte==="dieta";
+  const wd=$("#waterDieta"),wc=$("#waterCtl");if(wd)wd.hidden=!doDieta;if(wc)wc.hidden=doDieta;
+  if(doDieta)setText("waterDietaTxt","Desde "+fmtD(db.settings.dietaAgua.desde+"T12:00:00")+" a água é registrada no app Dieta; aqui fica o total lido de lá.");
   const L=v=>(v/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" L";
   $("#waterVal").textContent=L(ml);$("#waterTgt").textContent="meta "+L(tgt);
   const pct=Math.round(ml/tgt*100);
   $("#waterPct").textContent=pct+"%";$("#waterBar").style.width=Math.min(100,pct)+"%";
   $("#waterBar").style.background=pct>=100?PAL.green:PAL.blue;
 }
-function addWater(ml){const d=curDay(true);d.water=(d.water||0)+ml;d.waterEvents=d.waterEvents||[];d.waterEvents.push(ml);save();renderWater();renderDiaryChart();}
+// CX-27 (v7.60): em Mais › Dados, a meta de água daqui só vale até o corte
+function renderWaterNota(){const ag=db.settings.dietaAgua,n=$("#setWaterNota");if(n){n.hidden=!ag;n.textContent=ag?"Vale para os dias antes de "+fmtD(ag.desde+"T12:00:00")+". Desde então, a meta de água é a do app Dieta (Mais › Metas do dia).":"";}}
+function addWater(ml){if(aguaDoDia(db.daily,db.settings.dietaAgua,diaDate).fonte==="dieta")return toast("A água deste dia é registrada no Dieta");const d=curDay(true);d.water=(d.water||0)+ml;d.waterEvents=d.waterEvents||[];d.waterEvents.push(ml);save();renderWater();renderDiaryChart();}
 $$("#v-diario [data-add]").forEach(b=>b.onclick=()=>addWater(+b.dataset.add));
 // Quantidade livre sem prompt() (F2.9): campo + botão; Enter também adiciona.
 function addWaterCustom(){const n=parseInt($("#waterMl").value,10);if(!(n>0&&n<=5000))return toast("Informe a quantidade em ml");addWater(n);$("#waterMl").value="";toast("+"+n+" ml");}
@@ -4329,14 +4389,15 @@ $("#addBlock").onclick=()=>{
   suppTouched();save();$("#nbName").value="";$("#nbTime").value="";renderSuppEditor();renderSupps();toast("Bloco adicionado ✓");
 };
 function renderDiaryChart(){
-  const keys=Object.keys(db.daily||{}).filter(k=>db.daily[k]&&((db.daily[k].water||0)>0||db.daily[k].sleepH!=null)).sort().slice(-14);
+  const AG=db.settings.dietaAgua,agua=k=>aguaDoDia(db.daily,AG,k).ml,D=k=>db.daily[k]||{};   // CX-27 (v7.60): água do Dieta desde o corte
+  const keys=[...new Set([...Object.keys(db.daily||{}),...Object.keys((AG&&AG.dias)||{})])].filter(k=>agua(k)>0||D(k).sleepH!=null).sort().slice(-14);
   if(!keys.length)return clearCanvas("chDiary","Nenhum dia com sono ou água registrado.",goAct("Abrir o Diário","diario"));
-  const labels=keys.map(k=>fmtD(k+"T12:00:00")),nap=keys.some(k=>db.daily[k].sleepNap>0);
+  const labels=keys.map(k=>fmtD(k+"T12:00:00")),nap=keys.some(k=>D(k).sleepNap>0);
   // v6.50 (H5): com cochilo importado, a linha tracejada soma noite + cochilo (sono em 24 h).
-  const day24=nap?[{type:"line",label:"Sono 24 h",data:keys.map(k=>db.daily[k].sleepH!=null?+(db.daily[k].sleepH+(db.daily[k].sleepNap||0)/60).toFixed(2):null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:1.5,borderDash:[5,4],tension:.3,pointRadius:0,yAxisID:"y",spanGaps:true}]:[];
+  const day24=nap?[{type:"line",label:"Sono 24 h",data:keys.map(k=>D(k).sleepH!=null?+(D(k).sleepH+(D(k).sleepNap||0)/60).toFixed(2):null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:1.5,borderDash:[5,4],tension:.3,pointRadius:0,yAxisID:"y",spanGaps:true}]:[];
   mkChart("chDiary",{data:{labels,datasets:[
-    {type:"bar",label:"Água (L)",data:keys.map(k=>+( (db.daily[k].water||0)/1000).toFixed(2)),backgroundColor:"rgba(96,165,250,.55)",yAxisID:"y1",borderRadius:5},
-    {type:"line",label:nap?"Noite (h)":"Sono (h)",data:keys.map(k=>db.daily[k].sleepH??null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:2,tension:.3,pointRadius:3,yAxisID:"y",spanGaps:true},...day24
+    {type:"bar",label:"Água (L)",data:keys.map(k=>+(agua(k)/1000).toFixed(2)),backgroundColor:"rgba(96,165,250,.55)",yAxisID:"y1",borderRadius:5},
+    {type:"line",label:nap?"Noite (h)":"Sono (h)",data:keys.map(k=>D(k).sleepH??null),borderColor:PAL.violet,backgroundColor:PAL.violet,borderWidth:2,tension:.3,pointRadius:3,yAxisID:"y",spanGaps:true},...day24
   ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,
     y:leftY("h",{beginAtZero:true}),
     y1:{position:"right",beginAtZero:true,ticks:{color:PAL.muted,font:{size:10,family:"IBM Plex Mono"}},grid:{drawOnChartArea:false},title:axisTitle("L")}}}});
@@ -6120,7 +6181,8 @@ function renderStrip(){
 }
 function recordDaySet(){
   const set=new Set();
-  Object.keys(db.daily||{}).forEach(k=>{const d=db.daily[k];if(d&&(Object.keys(d.supps||{}).length||d.water))set.add(k);});
+  Object.keys(db.daily||{}).forEach(k=>{const d=db.daily[k];if(d&&Object.keys(d.supps||{}).length)set.add(k);});
+  aguaDiasComRegistro(db.daily,db.settings.dietaAgua).forEach(k=>set.add(k));   // CX-121 (v7.61): água efetiva (Control antes do corte, Dieta depois)
   [db.injections,db.glp1,db.biometrics].forEach(a=>a.forEach(i=>set.add(dkey(i.date))));
   return set;
 }
@@ -7612,7 +7674,7 @@ const EXPORT_FIELDS={
   suppSchedule:"Cronograma de suplementos: blocos {id, time, name, note, meal (refeição âncora), items [{id, name, optional (fora do % de adesão)}]}.",
   suppVersions:"Versões datadas do cronograma: {id, date, base?, schedule}.",
   labMarkers:"O que o usuário mudou no catálogo de exames: {id (chave), tracked, target [mín, máx] meta pessoal, src origem da meta, retest dias, custom (marcador próprio com name, grp, unit, ref, tier)}.",
-  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan (refeições: id, name, time, prot; desde a v7.00 lidas do app Dieta quando mealSrc = dieta), mealPlanPlantao (as do dia de plantão, do Dieta; null = as mesmas), meals, donation {minDays, maxYear}, personal, waterTarget, bioDays, bpDays (pressão em casa a cada N dias, U2), spo2 {cut: % da mínima noturna, share: % das noites para o sinal} e ajustes da interface."
+  settings:"Configurações: currentPhase e currentPhaseType (fase atual), goals (metas de composição), bpTarget (meta de PA em casa), cvRisk (categoria de risco CV), refs (faixas padrão), heightCm, birthDate, albumin, protein {perKg, pulseG}, mealPlan (refeições: id, name, time, prot; desde a v7.00 lidas do app Dieta quando mealSrc = dieta), mealPlanPlantao (as do dia de plantão, do Dieta; null = as mesmas), meals, donation {minDays, maxYear}, personal, waterTarget (meta de água até o corte; depois vale a do Dieta), dietaAgua (v7.60, CX-27: cópia só para leitura da água registrada no app Dieta a partir do corte: {desde, migrado, dias {dia: mL}, meta, hist [{de, em, agua}]}), bioDays, bpDays (pressão em casa a cada N dias, U2), spo2 {cut: % da mínima noturna, share: % das noites para o sinal} e ajustes da interface."
 };
 function exportDict(){
   const grp=g=>(LAB_GROUPS.find(x=>x[0]===g)||[g,g])[1];
@@ -7881,7 +7943,7 @@ function initAll(){
   resetLabUnits();
   if($("#bpDate"))$("#bpDate").value=nowLocalInput();
   $("#pcDate").value=todayInput();$("#chDate").value="";   // v5.40: consulta e mudança (renderChanges preenche hoje)
-  $("#setWarn").value=db.settings.warnDays;$("#setPhase").value=db.settings.currentPhase;$("#setWater").value=db.settings.waterTarget;$("#setBio").value=db.settings.bioDays;$("#setBp").value=db.settings.bpDays;
+  $("#setWarn").value=db.settings.warnDays;$("#setPhase").value=db.settings.currentPhase;$("#setWater").value=db.settings.waterTarget;renderWaterNota();$("#setBio").value=db.settings.bioDays;$("#setBp").value=db.settings.bpDays;
   $("#setDonMin").value=db.settings.donation.minDays;$("#setDonMax").value=db.settings.donation.maxYear;
   {const sp=$("#setPhaseType");if(sp){sp.innerHTML="";PHASE_TYPES.forEach(p=>sp.add(new Option(p[1],p[0])));sp.value=db.settings.currentPhaseType||"blast";}}
   $("#setHeight").value=db.settings.heightCm;$("#setAlb").value=db.settings.albumin;

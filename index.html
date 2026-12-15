@@ -1132,6 +1132,12 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div class="note" id="fotoNuvem" style="margin:-4px 0 8px"></div>
     <div id="fotoTimeline"></div>
   </div>
+
+  <div class="card" id="fotoLixCard" hidden>
+    <h2>Fotos excluídas <span class="hint" id="fotoLixCount"></span></h2>
+    <div class="note" style="margin:-4px 0 8px">Foto excluída fica 30 dias na nuvem antes de sair de vez. Restaurar traz de volta para a linha do tempo, neste e nos outros aparelhos.</div>
+    <div id="fotoLixeira"></div>
+  </div>
 </section>
 
 <!-- ============ CONSULTA (M3, v5.40) ============ -->
@@ -1305,7 +1311,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.30</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.40</div>
 </section>
 
 </main>
@@ -2640,6 +2646,14 @@ function fotoPlano(meta,locais,agora,dias){
     if(v.length)r.purgarLixo.push({id,paths:v.flatMap(x=>[x.path,x.thumb]).filter(Boolean)});});
   return r;
 }
+// Lixeira das fotos (v7.40, ensaio 2 da EV1.4): fotos excluídas cujo arquivo ainda está na nuvem (lápide com até
+// FOTO_LIXO_DIAS; depois disso o fotoPlano manda purgar). Mais recente primeiro; restam = dias até sair de vez.
+function fotoLixeira(meta,agora,dias){
+  const prazo=(dias==null?FOTO_LIXO_DIAS:dias)*864e5;
+  return (Array.isArray(meta)?meta:[]).filter(m=>m&&m.id&&m.del&&m.path&&agora-m.del<=prazo)
+    .map(m=>({id:m.id,date:m.date,angle:m.angle,thumb:m.thumb||null,del:m.del,restam:Math.max(0,Math.ceil((prazo-(agora-m.del))/864e5))}))
+    .sort((a,b)=>b.del-a.del);
+}
 // Registro novo depois de subir uma versão: a versão anterior (outro caminho) vai para o lixo com a data.
 function fotoMetaNova(ant,p,cam,hash,bytes,agora){
   const lixo=((ant&&ant.lixo)||[]).slice();
@@ -3213,7 +3227,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.30";
+const APP_VERSION="7.40";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -6845,6 +6859,7 @@ async function fotoSync(){
   finally{
     if(mudou)save();
     if(baix||apag){await loadPhotos();if($("#fotoSlots"))renderFotos();if(baix)refreshBioViews();}
+    else if(mudou)renderFotoLixeira();
     _fotoBusy=false;renderFotoNuvem();
     if(_fotoAgain){_fotoAgain=false;setTimeout(fotoSync,500);}
   }
@@ -6864,7 +6879,37 @@ function photoFor(date,angle){return photoCache.find(p=>p.date===date&&p.angle==
 function photoDates(angle){return [...new Set(photoCache.filter(p=>!angle||p.angle===angle).map(p=>p.date))].sort((a,b)=>new Date(b)-new Date(a));}
 function compressImage(file,maxDim,q){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(Math.max(w,h)>maxDim){const s=maxDim/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);res({dataUrl:cv.toDataURL("image/jpeg",q),w,h});};img.onerror=()=>rej();img.src=fr.result;};fr.onerror=()=>rej();fr.readAsDataURL(file);});}
 function bioNear(dateStr){const t=+new Date(dateStr+"T12:00:00");let best=null,bd=1e15;db.biometrics.forEach(b=>{const d=Math.abs(+new Date(b.date)-t);if(d<bd){bd=d;best=b;}});return (best&&bd<=14*864e5)?best:null;}
-function renderFotos(){renderFotoCapture();renderFotoCompare();renderFotoTimeline();}
+function renderFotos(){renderFotoCapture();renderFotoCompare();renderFotoTimeline();renderFotoLixeira();}
+// Lixeira das fotos (v7.40): lista as excluídas que ainda estão na nuvem, com miniatura (baixada do bucket) e Restaurar.
+// Restaurar tira a lápide (del) do registro; o fotoSync vê o registro sem cópia local e baixa a foto. Sem conta não dá:
+// a cópia local sai na exclusão e o arquivo só existe na nuvem.
+const _lixThumb=new Map();
+async function lixThumb(it,img){
+  if(!it.thumb)return;if(_lixThumb.has(it.thumb)){img.src=_lixThumb.get(it.thumb);return;}
+  const c=sbClient();if(!c||!c.storage||!_sbUser||!navigator.onLine)return;
+  try{const {data,error}=await c.storage.from(FOTO_BUCKET).download(it.thumb);if(error||!data)return;
+    const u=URL.createObjectURL(data);_lixThumb.set(it.thumb,u);img.src=u;}catch(e){}
+}
+function renderFotoLixeira(){
+  const card=$("#fotoLixCard"),el=$("#fotoLixeira");if(!card||!el)return;
+  const l=fotoLixeira(db.photos,Date.now());card.hidden=!l.length;if(!l.length){el.innerHTML="";return;}
+  setText("fotoLixCount",l.length+(l.length===1?" foto":" fotos"));
+  const nuvem=!!(window.supabase&&_sbUser);
+  const nome=it=>it.angle==="inbody"?"Folha do InBody":((ANGLES.find(a=>a[0]===it.angle)||[,it.angle])[1]);
+  el.innerHTML=(nuvem?"":'<div class="note" style="margin-bottom:8px">Entre na conta (Mais › Dados) para restaurar: a foto excluída só existe na nuvem.</div>')+
+    l.map(it=>{const ha=Math.max(0,Math.floor((Date.now()-it.del)/864e5));
+      return '<div class="lixrow" style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)">'+
+        '<div class="ftile" style="width:64px;height:64px;flex:none;cursor:default"><img data-lix="'+esc(it.id)+'" alt="" style="opacity:.85"></div>'+
+        '<div style="flex:1;min-width:0"><div style="font-size:var(--fs-3)">'+esc(nome(it))+' · <span style="font-family:\'IBM Plex Mono\',monospace">'+fmtD(it.date)+'</span></div>'+
+        '<div class="muted" style="font-size:var(--fs-2)">excluída '+(ha<1?"hoje":ha===1?"há 1 dia":"há "+ha+" dias")+' · sai de vez em '+it.restam+(it.restam===1?" dia":" dias")+'</div></div>'+
+        '<button type="button" class="btn btn-ghost btn-sm" data-lixrest="'+esc(it.id)+'" style="min-height:44px"'+(nuvem?"":" disabled")+'>Restaurar</button></div>';}).join("");
+  l.forEach(it=>{const img=el.querySelector('img[data-lix="'+CSS.escape(it.id)+'"]');if(img)lixThumb(it,img);});
+  el.querySelectorAll("[data-lixrest]").forEach(b=>b.onclick=()=>{
+    const m=db.photos.find(x=>x.id===b.dataset.lixrest);if(!m||!m.del)return;const ant=m.del;
+    delete m.del;save();renderFotoLixeira();fotoSync();
+    toast("Foto restaurada · baixando da nuvem",()=>{const r2=db.photos.find(x=>x.id===m.id);if(r2&&!r2.del){r2.del=ant;save();}renderFotoLixeira();fotoSync();});
+  });
+}
 function renderFotoCapture(){
   const wrap=$("#fotoSlots");if(!wrap)return;
   const date=$("#fotoDate").value||todayInput();

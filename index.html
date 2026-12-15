@@ -1323,7 +1323,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.50</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.53</div>
 </section>
 
 </main>
@@ -2709,6 +2709,31 @@ function avComparar(a,b){
 // que já está do outro lado da comparação (não faz sentido comparar uma avaliação com ela mesma)
 function avPerto(avs,data,excluir){const t=+new Date(data+"T12:00:00");let best=null,bd=Infinity;
   avDatas(avs).forEach(d=>{if(d===data||d===excluir)return;const x=Math.abs(+new Date(d+"T12:00:00")-t);if(x<bd){bd=x;best=d;}});return best;}
+// Que avaliação vale em cada lado do comparador (v7.51, CX-44 e CX-45). dA/dB = datas comparadas; usaA/usaB = medida
+// de outra data escolhida explicitamente, {para: data comparada quando foi escolhida, d: data da medida, id: da avaliação}; a escolha só
+// vale enquanto a data comparada for a mesma (v7.52, CX-116: trocar o ângulo ou a data descarta a escolha). A avaliação da própria data sempre vence (a escolha só vale para data sem
+// medida); escolha que não existe mais ou que repete a do outro lado é descartada; os dois lados nunca usam a mesma
+// avaliação (se coincidirem, o "depois" fica sem medida). Cada lado: {data, real (data da avaliação usada ou null),
+// escolhida, repetida, opcoes (datas com medida que podem ser escolhidas: não a do outro lado), perto (sugestão)}.
+function avEscolha(avs,dA,dB,usaA,usaB){
+  const ds=avDatas(avs),tem=d=>!!d&&ds.includes(d);
+  // v7.53, CX-117: a escolha guarda também o id da avaliação escolhida; apagada (ou apagada e cadastrada de novo,
+  // que ganha outro id), a escolha deixa de valer
+  const res=(d,usa)=>{if(tem(d))return d;const u=usa&&typeof usa==="object"&&usa.para===d?usa.d:null;
+    return tem(u)&&u!==d&&(avDoDia(avs,u)||{}).id===usa.id?u:null;};
+  let rA=res(dA,usaA),rB=res(dB,usaB),repetida=false;
+  // nunca a mesma avaliação contra ela própria: perde o lado cuja medida é só escolhida (o "depois", se os dois forem)
+  if(rA&&rA===rB){repetida=true;if(!tem(dA)&&tem(dB))rA=null;else rB=null;}
+  const lado=(d,r,outro,rep)=>({data:d,real:r,escolhida:!!r&&r!==d,repetida:rep,
+    opcoes:r?[]:ds.filter(x=>x!==outro),perto:r?null:avPerto(avs,d,outro)});
+  return {a:lado(dA,rA,rB,repetida&&!rA),b:lado(dB,rB,rA,repetida&&!rB)};
+}
+// Última leitura de cada medida, cada uma com a sua data, e a diferença para a leitura anterior do mesmo campo e
+// lado (v7.51, CX-46): campo medido com frequência diferente não some do resumo. Ordem do catálogo.
+function avUltimas(avs){
+  return avCampos().map(c=>{const s=avSerie(avs,c);if(!s.length)return null;const u=s[s.length-1],ant=s.length>1?s[s.length-2]:null;
+    return {c,nome:avNome(c),v:u.v,data:u.data,ant,dif:ant?Math.round((u.v-ant.v)*10)/10:null};}).filter(Boolean);
+}
 // Lixeira das fotos (v7.40, ensaio 2 da EV1.4): fotos excluídas cujo arquivo ainda está na nuvem (lápide com até
 // FOTO_LIXO_DIAS; depois disso o fotoPlano manda purgar). Mais recente primeiro; restam = dias até sair de vez.
 function fotoLixeira(meta,agora,dias){
@@ -3290,7 +3315,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.50";
+const APP_VERSION="7.53";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -6985,10 +7010,11 @@ function renderMedidasCorpo(){
   setText("medHint",ds.length?"última em "+fmtD(ds[0]):"");
   if(!ds.length){el.innerHTML='<div class="muted" style="font-size:var(--fs-3)">Nenhuma medida ainda. A cintura medida a cada 2 a 4 semanas, no mesmo ponto, já mostra a tendência junto com as fotos.</div>';}
   else{const ult=avDoDia(db.avaliacoes,ds[0]);
-    const rows=avCampos().filter(c=>ult.medidas[c]!=null).map(c=>{const s=avSerie(db.avaliacoes,c),i=s.length-1,ant=i>0?s[i-1]:null,dif=ant?Math.round((s[i].v-ant.v)*10)/10:null;
-      return '<div class="rline" style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(avNome(c))+'</span><span class="num">'+avCm(s[i].v)+' cm'+
-        (dif!=null?' <span class="muted">('+(dif>0?"+":"")+fmtN(dif,1)+' desde '+fmtD(ant.data)+')</span>':"")+'</span></div>';}).join("");
-    el.innerHTML=rows+'<div class="muted" style="font-size:var(--fs-2);margin-top:6px">'+esc(avMetodoNome(ult.metodo))+(ult.obs?" · "+esc(ult.obs):"")+'. Diferença em cm, sem julgar: a mesma medida, no mesmo ponto, mostra a tendência.</div>';}
+    // CX-46 (v7.51): a última leitura de CADA medida, com a data dela (avUltimas, calc), e não só os campos da última avaliação
+    const rows=avUltimas(db.avaliacoes).map(u=>
+      '<div class="rline" style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(u.nome)+'</span><span class="num">'+avCm(u.v)+' cm <span class="muted">em '+fmtD(u.data)+'</span>'+
+        (u.dif!=null?' <span class="muted">('+(u.dif>0?"+":"")+fmtN(u.dif,1)+' desde '+fmtD(u.ant.data)+')</span>':"")+'</span></div>').join("");
+    el.innerHTML=rows+'<div class="muted" style="font-size:var(--fs-2);margin-top:6px">Última avaliação em '+fmtD(ds[0])+': '+esc(avMetodoNome(ult.metodo))+(ult.obs?" · "+esc(ult.obs):"")+'. Diferença em cm, sem julgar: a mesma medida, no mesmo ponto, mostra a tendência.</div>';}
   $("#medRegistrar").onclick=()=>{goView("fotos");$("#fotoDate").value=todayInput();renderFotos();setTimeout(()=>{const c=$("#avCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});},60);};
 }
 // Lixeira das fotos (v7.40): lista as excluídas que ainda estão na nuvem, com miniatura (baixada do bucket) e Restaurar.
@@ -7046,24 +7072,38 @@ function renderFotoCompare(){
   const tag=d=>comFoto.has(d)&&comMed.has(d)?"foto e medidas":comFoto.has(d)?"foto":"só medidas";
   const pA=selA.value,pB=selB.value;const opts=dates.map(d=>'<option value="'+d+'">'+fmtD(d)+' · '+tag(d)+'</option>').join("");
   selA.innerHTML=opts;selB.innerHTML=opts;
-  if(dates.length){selA.value=dates.includes(pA)?pA:dates[dates.length-1];selB.value=dates.includes(pB)?pB:dates[0];}
+  // CX-44 (v7.51): com duas datas ou mais, começa com datas distintas (a mais antiga e a mais recente); a escolha
+  // anterior só é mantida se as duas ainda existem e são diferentes
+  if(dates.length){const ok=dates.includes(pA)&&dates.includes(pB)&&(pA!==pB||dates.length<2);
+    selA.value=ok?pA:dates[dates.length-1];selB.value=ok?pB:dates[0];}
+  // CX-116 (v7.52): data trocada pelo próprio app (outro ângulo, data que sumiu) descarta a medida escolhida daquele lado
+  if(_avUsa.a&&_avUsa.a.para!==selA.value)_avUsa.a=null;if(_avUsa.b&&_avUsa.b.para!==selB.value)_avUsa.b=null;
   selA.onchange=()=>{_avUsa.a=null;drawCompare();};selB.onchange=()=>{_avUsa.b=null;drawCompare();};drawCompare();
 }
-// medida de outra data, só por escolha explícita ("Usar a de DD/MM"); some ao trocar a data no seletor
+// medida de outra data, só por escolha explícita ("Usar a medida de"); some ao trocar a data no seletor
 const _avUsa={a:null,b:null};
+// v7.51 (CX-44, CX-45): quem decide que avaliação vale em cada lado é avEscolha (calc, com teste); revalidada a cada
+// desenho, então trocar datas, ângulo ou salvar/apagar medidas nunca deixa a mesma avaliação nos dois lados
 function cmpMedidas(a,b){
-  const da=_avUsa.a||a,db_=_avUsa.b||b,A=avDoDia(db.avaliacoes,da),B=avDoDia(db.avaliacoes,db_);
-  if(!A&&!B)return "";
+  const e=avEscolha(db.avaliacoes,a,b,_avUsa.a,_avUsa.b);
+  if(_avUsa.a&&!e.a.escolhida)_avUsa.a=null;if(_avUsa.b&&!e.b.escolhida)_avUsa.b=null;   // escolha descartada sai (também sem nenhuma avaliação, CX-117)
+  if(!avDatas(db.avaliacoes).length)return "";
+  const A=e.a.real?avDoDia(db.avaliacoes,e.a.real):null,B=e.b.real?avDoDia(db.avaliacoes,e.b.real):null;
+  const lado=(lbl,L,k)=>{
+    if(L.real)return '<div class="muted" style="font-size:var(--fs-2)">'+lbl+': medidas de '+fmtD(L.real)+(L.escolhida?' (escolhida; a data comparada é '+fmtD(L.data)+')':"")+'</div>';
+    const sel=L.opcoes.length?'<div class="field" style="margin:4px 0 0"><label for="avUsa_'+k+'">Usar a medida de</label><select id="avUsa_'+k+'" data-avusa="'+k+'" style="min-height:44px"><option value="">escolher uma data</option>'+
+      L.opcoes.map(d=>'<option value="'+d+'">'+fmtD(d)+(d===L.perto?" · a mais perto":"")+'</option>').join("")+'</select></div>':"";
+    return '<div style="margin-top:4px"><div class="muted" style="font-size:var(--fs-2)">'+lbl+': sem medida em '+fmtD(L.data)+(L.repetida?' (a mesma avaliação já está do outro lado)':"")+'</div>'+sel+'</div>';};
+  let h='<div style="margin-top:14px"><div style="font-size:var(--fs-3);font-weight:600;margin-bottom:6px">Medidas</div>'+lado("Antes",e.a,"a")+lado("Depois",e.b,"b");
+  if(!A&&!B)return h+'</div>';
   const cmp=avComparar(A,B);
-  const lado=(lbl,d,real,av,k)=>{const outro=k==="a"?db_:da;if(av)return '<div class="muted" style="font-size:var(--fs-2)">'+lbl+': medidas de '+fmtD(real)+(real!==d?' (escolhida; a data comparada é '+fmtD(d)+')':"")+'</div>';
-    const p=avPerto(db.avaliacoes,d,outro);return '<div class="muted" style="font-size:var(--fs-2)">'+lbl+': sem medida em '+fmtD(d)+(p?' · <button type="button" class="btn-ghost btn-sm" data-avusa="'+k+'" data-d="'+p+'" style="min-height:44px">Usar a de '+fmtD(p)+'</button>':"")+'</div>';};
-  let h='<div style="margin-top:14px"><div style="font-size:var(--fs-3);font-weight:600;margin-bottom:6px">Medidas</div>'+lado("Antes",a,da,A,"a")+lado("Depois",b,db_,B,"b");
   if(cmp.metodoMudou)h+='<div class="note" style="margin-top:6px">O método mudou entre as duas datas ('+esc(avMetodoNome(A.metodo))+' → '+esc(avMetodoNome(B.metodo))+'): parte da diferença pode ser da medição.</div>';
   h+='<table class="cs-tab" style="margin-top:8px"><thead><tr><th style="text-align:left">Medida</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead><tbody>'+
     cmp.linhas.map(l=>'<tr><td>'+esc(l.nome)+'</td><td class="num" style="text-align:center">'+(l.antes==null?'<span class="muted">sem medida</span>':avCm(l.antes))+'</td><td class="num" style="text-align:center">'+(l.depois==null?'<span class="muted">sem medida</span>':avCm(l.depois))+'</td><td class="num" style="text-align:center">'+(l.dif==null?"—":(l.dif>0?"+":"")+fmtN(l.dif,1)+" cm")+'</td></tr>').join("")+'</tbody></table></div>';
   return h;
 }
-function ligaAvUsa(el){el.querySelectorAll("[data-avusa]").forEach(btn=>btn.onclick=()=>{_avUsa[btn.dataset.avusa]=btn.dataset.d;drawCompare();});}
+function ligaAvUsa(el){el.querySelectorAll("select[data-avusa]").forEach(sel=>sel.onchange=()=>{if(!sel.value)return;const k=sel.dataset.avusa;
+  _avUsa[k]={para:$(k==="a"?"#cmpA":"#cmpB").value,d:sel.value,id:(avDoDia(db.avaliacoes,sel.value)||{}).id};drawCompare();});}
 function drawCompare(){
   const el=$("#cmpView");if(!el)return;
   const a=$("#cmpA").value,b=$("#cmpB").value;const pa=photoFor(a,compareAngle),pb=photoFor(b,compareAngle);

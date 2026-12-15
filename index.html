@@ -478,6 +478,21 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 .chip-btn{background:var(--panel-2);border:1.5px solid var(--line);color:var(--muted);padding:8px 12px;border-radius:var(--r-pill);font-size:var(--fs-3);min-height:44px}
 .chip-btn.on{border-color:var(--act);background:rgba(111,168,255,.14);color:var(--act-soft)}
 </style>
+<style id="hub-ui">
+/* GERADO por scripts/compartilhado.mjs a partir de compartilhado/hub-ui.css — não editar à mão. */
+/* Componentes comuns aos quatro apps (EV1.1). Fonte única: compartilhado/hub-ui.css; scripts/compartilhado.mjs
+   copia para o <style id="hub-ui"> de cada index.html. Usa só os tokens que os quatro já têm (:root do Control). */
+/* estado da gravação (EV1.3): texto junto da cor; verde só "na nuvem", âmbar atenção, vermelho falha */
+.hub-grav{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-2);color:var(--muted);line-height:1.3}
+.hub-grav i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted)}
+.hub-grav[data-k="nuvem"] i{background:var(--green)}
+.hub-grav[data-k="pendente"] i,.hub-grav[data-k="enviando"] i,.hub-grav[data-k="conflito"] i{background:var(--amber)}
+.hub-grav[data-k="conflito"],.hub-grav[data-k="pendente"]{color:var(--txt)}
+.hub-grav[data-k="falha"] i{background:var(--red)}
+.hub-grav[data-k="falha"]{color:var(--red)}
+/* linha do medidor de uso (EV1.2) */
+.hub-uso{font-size:var(--fs-2);color:var(--muted);margin-top:8px}
+</style>
 </head>
 <body>
 <div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#121417"/><path d="M71.21 71.21A30 30 0 1 1 78.53 40.73" fill="none" stroke="#6FA8FF" stroke-width="7.5"/><text x="50" y="56" fill="#6FA8FF" font-family="'IBM Plex Sans',sans-serif" font-size="46" font-weight="700" text-anchor="middle" dominant-baseline="middle">C</text></svg></div>
@@ -1270,6 +1285,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <button class="btn btn-sm" id="btnExport" style="width:100%;min-height:44px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Exportar tudo</button>
       <button class="btn btn-ghost btn-sm" id="btnShare" style="width:100%;min-height:44px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Compartilhar</button>
     </div>
+    <div class="hub-uso" id="usoTxt"></div>
     <button class="btn btn-ghost btn-sm" id="btnImport" style="width:100%;min-height:44px;margin-top:8px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Importar pacote ou backup</button>
     <input type="file" id="fileImport" accept=".json,.txt,application/json,text/plain" style="display:none">
     <template class="help-src" id="helpExp">
@@ -1289,7 +1305,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.23</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.30</div>
 </section>
 
 </main>
@@ -1308,6 +1324,127 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 
 <!-- supabase-js com versão exata e integridade (AU3, auditoria de 06/12/2026): trocar os dois juntos, nos quatro apps (o teste do hub confere) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script id="hub-comum">
+// GERADO por scripts/compartilhado.mjs a partir de compartilhado/hub-comum.js — não editar à mão.
+// Código comum aos quatro apps (EV1.1). Fonte única: compartilhado/hub-comum.js.
+// scripts/compartilhado.mjs copia este arquivo para o bloco hub-comum de cada index.html.
+// Regras: prefixo hub; nada roda ao carregar (só declarações); as funções puras não tocam a página nem o armazenamento
+// (testadas em scripts/compartilhado.test.mjs). As que tocam o navegador ficam no fim, marcadas "navegador".
+
+// ---------------- datas ----------------
+const hubDia=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const hubDiaMais=(dia,n)=>{const [y,m,d]=dia.split("-").map(Number);return hubDia(new Date(y,m-1,d+n,12).getTime());};
+
+// ---------------- medidor de uso (EV1.2, Q3 e Q58) ----------------
+// Mede o tempo em primeiro plano com toque no último minuto, por dia e por contexto (tela). Fica só no aparelho
+// (chave <app>_uso), vai junto na exportação e nunca vai para a nuvem. Não mede o que se faz, só quanto tempo.
+// reg = {v:1, dias:{"AAAA-MM-DD":{ms, aberturas, ctx:{tela:ms}}}}
+const HUB_USO_TICK=15000,HUB_USO_OCIO=60000,HUB_USO_DIAS=120;
+const hubUsoNovo=()=>({v:1,dias:{}});
+function hubUsoNorm(r){const o=r&&typeof r==="object"&&r.dias&&typeof r.dias==="object"?r:hubUsoNovo();return {v:1,dias:o.dias};}
+// tempo a somar num tique: só com a tela visível e toque recente; o intervalo é limitado (aparelho dormindo não conta)
+function hubUsoConta(desdeMs,agoraMs,visivel,ultimoToqueMs){
+  if(!visivel||!(agoraMs>desdeMs))return 0;
+  if(agoraMs-ultimoToqueMs>HUB_USO_OCIO)return 0;
+  return Math.min(agoraMs-desdeMs,HUB_USO_TICK*2);
+}
+function hubUsoSoma(reg,dia,ctx,ms){
+  const o=hubUsoNorm(reg);if(!(ms>0))return o;
+  const d=o.dias[dia]||(o.dias[dia]={ms:0,aberturas:0,ctx:{}});
+  d.ms+=ms;const c=ctx||"outro";d.ctx[c]=(d.ctx[c]||0)+ms;return o;
+}
+function hubUsoAbre(reg,dia){const o=hubUsoNorm(reg),d=o.dias[dia]||(o.dias[dia]={ms:0,aberturas:0,ctx:{}});d.aberturas++;return o;}
+function hubUsoPoda(reg,hoje,dias){const o=hubUsoNorm(reg),lim=hubDiaMais(hoje,-(dias||HUB_USO_DIAS));
+  Object.keys(o.dias).forEach(k=>{if(k<lim)delete o.dias[k];});return o;}
+const hubMediana=a=>{if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+// resumo dos últimos n dias até hoje (inclusive), só dos dias com uso: minutos por dia, mediana, dias acima de 20 min,
+// e as telas que mais tomaram tempo no período
+function hubUsoResumo(reg,hoje,n){
+  const o=hubUsoNorm(reg),N=n||14,ini=hubDiaMais(hoje,-(N-1)),dias=[],porCtx={};
+  Object.keys(o.dias).sort().forEach(k=>{if(k<ini||k>hoje)return;const d=o.dias[k];if(!(d.ms>0))return;
+    dias.push({dia:k,min:d.ms/60000,aberturas:d.aberturas||0});
+    Object.entries(d.ctx||{}).forEach(([c,ms])=>{porCtx[c]=(porCtx[c]||0)+ms;});});
+  const mins=dias.map(d=>d.min);
+  return {n:N,dias,mediana:hubMediana(mins),acima20:mins.filter(m=>m>20).length,
+    hoje:(o.dias[hoje]&&o.dias[hoje].ms||0)/60000,
+    telas:Object.entries(porCtx).map(([c,ms])=>({ctx:c,min:ms/60000})).sort((a,b)=>b.min-a.min)};
+}
+const hubMin=m=>m==null?"—":m<1?"menos de 1 min":Math.round(m).toLocaleString("pt-BR")+" min";
+function hubUsoTexto(reg,hoje){const r=hubUsoResumo(reg,hoje,14);
+  return "Tempo de uso medido neste aparelho: hoje "+hubMin(r.hoje)+(r.dias.length>1?" · mediana de "+r.dias.length+" dias com uso "+hubMin(r.mediana):"")+".";}
+
+// ---------------- estado da gravação (EV1.3, Q22) ----------------
+// A mesma etiqueta nos quatro apps, com texto junto da cor. Entrada: o que cada app sabe da própria gravação.
+// {falhaLocal, semNuvem (biblioteca da nuvem não carregou), login, enviando, online, pendente, erro, conflito, okMs}
+// Saída {k, t}: k ∈ local | nuvem | pendente | enviando | conflito | falha.
+function hubGravEstado(e,nowMs){
+  const s=e||{};
+  if(s.falhaLocal)return {k:"falha",t:"não gravado neste aparelho"};
+  if(s.semNuvem||!s.login)return {k:"local",t:"salvo neste aparelho"+(s.semNuvem&&s.login?" · nuvem indisponível":"")};
+  if(s.enviando)return {k:"enviando",t:"enviando…"};
+  if(s.conflito)return {k:"conflito",t:"conflito com outro aparelho · salvo aqui, tenta de novo"};
+  if(s.online===false)return s.pendente?{k:"pendente",t:"sem internet · salvo aqui, envia depois"}:{k:"nuvem",t:"na nuvem · sem internet agora"};
+  if(s.erro)return s.pendente?{k:"pendente",t:"sem conexão · salvo aqui, envia depois"}:{k:"falha",t:"falha ao falar com a nuvem"};
+  if(s.pendente)return {k:"pendente",t:"a enviar"};
+  const ago=s.okMs>0&&nowMs>0?Math.round((nowMs-s.okMs)/60000):null;
+  return {k:"nuvem",t:"na nuvem"+(ago==null?"":ago<1?" agora":ago<60?" há "+ago+" min":ago<2880?" há "+Math.round(ago/60)+" h":" há "+Math.round(ago/1440)+" dias")};
+}
+const HUB_GRAV_K=["local","nuvem","pendente","enviando","conflito","falha"];
+function hubGravHtml(s){const k=HUB_GRAV_K.includes(s&&s.k)?s.k:"local",t=String(s&&s.t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  return '<span class="hub-grav" data-k="'+k+'"><i aria-hidden="true"></i>'+t+"</span>";}
+
+// ---------------- gravação condicional (EV0.4 no Dieta; EV1.6 no Painel) ----------------
+// Lê a linha do usuário, mescla com o local e grava se o remoto ficou para trás. O update só vale se o _syncTs da linha
+// ainda é o que foi lido; se outro aparelho gravou no meio, relê, mescla e tenta de novo (até f.tent, padrão 3).
+// Primeira gravação por insert (chave duplicada 23505 = a linha nasceu em outro aparelho: reler).
+// f = {norm(d), merge(a,b,now), igual(a,b), vazio(d)}. Devolve {doc, enviado, erro, conflito?}.
+async function hubDocSync(client,tabela,userId,local,nowMs,device,f){
+  try{
+    for(let t=0;t<(f.tent||3);t++){
+      const r=await client.from(tabela).select("data").eq("user_id",userId).maybeSingle();
+      if(r.error)throw r.error;
+      const linha=!!r.data,remoto=linha?r.data.data:null,doc=f.merge(local,remoto,nowMs);
+      if(remoto&&f.igual(doc,remoto))return {doc:f.norm(remoto),enviado:false,erro:false};
+      if(!linha&&f.vazio(doc))return {doc,enviado:false,erro:false};
+      doc._syncTs=Math.max(nowMs,(+f.norm(remoto)._syncTs||0)+1);
+      if(!linha){
+        const w=await client.from(tabela).insert({user_id:userId,data:doc,updated_by_device:device||null});
+        if(!w.error)return {doc,enviado:true,erro:false};
+        if(w.error.code==="23505")continue;
+        throw w.error;
+      }
+      const lido=remoto&&remoto._syncTs!=null?String(remoto._syncTs):null;
+      let q=client.from(tabela).update({data:doc,updated_by_device:device||null}).eq("user_id",userId);
+      q=lido==null?q.is("data->>_syncTs",null):q.eq("data->>_syncTs",lido);
+      const w=await q.select("user_id");
+      if(w.error)throw w.error;
+      if(w.data&&w.data.length)return {doc,enviado:true,erro:false};
+    }
+    return {doc:f.norm(local),enviado:false,erro:true,conflito:true};
+  }catch(e){return {doc:f.norm(local),enviado:false,erro:true};}
+}
+
+// ---------------- navegador ----------------
+// Liga o medidor de uso. chave: "<app>_uso" no localStorage; ctx(): nome da tela atual. Devolve {le(), texto()}.
+function hubUsoInicia(chave,ctx){
+  const ler=()=>{try{return hubUsoNorm(JSON.parse(localStorage.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
+  const gravar=r=>{try{localStorage.setItem(chave,JSON.stringify(r));}catch(e){}};
+  // aberto em segundo plano: a primeira vez que ficar visível conta como abertura (oculto=1 é "há muito tempo")
+  let desde=Date.now(),toque=Date.now(),oculto=document.visibilityState==="hidden"?1:0;
+  const ctxAgora=()=>{try{return String(ctx()||"outro");}catch(e){return "outro";}};
+  const tique=()=>{const agora=Date.now(),ms=hubUsoConta(desde,agora,document.visibilityState==="visible",toque);desde=agora;
+    if(ms>0)gravar(hubUsoSoma(ler(),hubDia(agora),ctxAgora(),ms));};
+  const abre=()=>{const h=hubDia(Date.now());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>addEventListener(ev,()=>{toque=Date.now();},{passive:true,capture:true}));
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden"){tique();oculto=Date.now();}
+    else{if(oculto&&Date.now()-oculto>HUB_USO_OCIO)abre();oculto=0;desde=Date.now();toque=Date.now();}});
+  addEventListener("pagehide",tique);
+  setInterval(tique,HUB_USO_TICK);
+  if(document.visibilityState!=="hidden")abre();
+  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(Date.now()))};
+}
+</script>
 <script id="calc">
 "use strict";
 // ===== CÁLCULOS PUROS (T3, v5.30) =====
@@ -2921,20 +3058,18 @@ async function sbInit(){
 }
 
 // ---- INDICADOR DE SYNC (cabeçalho) ----
+// EV1.3 (v7.30): a etiqueta comum aos quatro apps (hubGravEstado, bloco hub-comum); a cor sai do estado
+const SYNC_COR={nuvem:"green",pendente:"amber",enviando:"amber",conflito:"amber",falha:"red",local:"muted"};
 function syncState(){
-  if(!window.supabase)return {k:"off",t:"offline · sync indisponível",c:PAL.muted};
-  if(!_sbUser)return {k:"nologin",t:"sem login · só neste aparelho",c:PAL.muted};
-  if(_syncInFlight)return {k:"sync",t:"sincronizando…",c:PAL.blue};
-  if(!navigator.onLine)return {k:"offline",t:localPending()?"offline · alterações pendentes":"offline",c:PAL.muted};
-  if(_syncErr&&localPending())return {k:"err",t:"pendente · sem conexão com a nuvem",c:PAL.amber};
-  if(localPending())return {k:"pending",t:"alterações pendentes",c:PAL.amber};
-  const ago=_lastSyncOk?Math.round((Date.now()-_lastSyncOk)/60000):null;
-  return {k:"ok",t:"sincronizado"+(ago==null?"":ago<1?" agora":" há "+(ago<60?ago+" min":Math.round(ago/60)+" h")),c:PAL.green};
+  const s=hubGravEstado({semNuvem:!window.supabase,login:!!_sbUser,enviando:_syncInFlight,online:navigator.onLine,
+    pendente:localPending(),erro:_syncErr,okMs:_lastSyncOk},Date.now());
+  return {k:s.k==="enviando"?"sync":s.k,t:s.t,c:PAL[SYNC_COR[s.k]]||PAL.muted};
 }
 function renderSyncState(){
   const el=$("#hdrSub");if(!el)return;const s=syncState();
   el.innerHTML=`<span class="sync-dot" style="background:${s.c}"></span>v${APP_VERSION} · ${s.t}`;   // v6.01: versão sempre visível no cabeçalho
   el.dataset.state=s.k;
+  const u=$("#usoTxt");if(u)u.textContent=USO.texto()+" Vai junto no Exportar tudo; nunca vai para a nuvem.";
 }
 
 // ---- UI DE AUTH ----
@@ -3078,7 +3213,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.23";
+const APP_VERSION="7.30";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3502,6 +3637,8 @@ const dirtyViews=new Set();
 const activeView=()=>{const a=document.querySelector(".view.active");return a?a.id.slice(2):null;};
 function refreshViews(list){const a=activeView();list.forEach(v=>{if(v===a){dirtyViews.delete(v);VIEW_RENDER[v]();}else dirtyViews.add(v);});}
 const navLast={};let curGroup="hoje",curSub="resumo";
+// EV1.2 (v7.30): medidor de uso (bloco hub-comum). Só neste aparelho (control_uso); vai no Exportar tudo; nunca vai para a nuvem.
+const USO=hubUsoInicia("control_uso",()=>curGroup+"·"+curSub);
 const groupOf=sub=>Object.keys(NAV_GROUPS).find(g=>NAV_GROUPS[g].some(([id])=>id===sub||id.split(":")[0]===sub));
 function renderSubnav(){
   const el=$("#subnav");if(!el)return;
@@ -7227,6 +7364,7 @@ const EXPORT_README=[
   "Mudanças são numeradas em ordem cronológica (#n é a linha numerada nos gráficos do app). Algumas nascem sozinhas: troca de fase, edição do cronograma de suplementos e cada doação ou sangria.",
   "Doações: kind 'don' = doação, 'phl' = sangria terapêutica; registro sem kind é doação de 450 mL. A situação segue a norma configurada (intervalo mínimo e máximo em 12 meses) e não diz se a pessoa está apta.",
   "Notas do app apontam o tema para o médico, não a conduta. Dados registrados pelo paciente; exames transcritos dos laudos.",
+  "uso: tempo de uso do app medido só neste aparelho (nunca vai para a nuvem): {v, dias:{'AAAA-MM-DD':{ms (tempo em primeiro plano com toque no último minuto), aberturas, ctx:{'grupo·tela': ms}}}}.",
   "Fora deste arquivo: fotos (arquivos foto_AAAA-MM-DD_angulo.jpg à parte, só quando marcadas), sessão de login e snapshots."
 ].join("\n");
 const EXPORT_FIELDS={
@@ -7442,7 +7580,7 @@ async function buildExport(withPhotos){
   const meta={app:"Control",versao_app:APP_VERSION,exportado_em:new Date().toISOString(),fuso:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||null,
     ...exportCounts(db),armazenamento:storageUse(),fotos:pf.map(f=>f.name)};
   const calc=exportCalc();
-  const pkg={formato:"control-export",versao_formato:EXPORT_FMT,leia_me:EXPORT_README,meta,dicionario:exportDict(),dados:{...db,push:undefined},calculado:calc};
+  const pkg={formato:"control-export",versao_formato:EXPORT_FMT,leia_me:EXPORT_README,meta,dicionario:exportDict(),dados:{...db,push:undefined},calculado:calc,uso:USO.le()};
   return [new File([JSON.stringify(pkg)],"control_completo_"+date+".json",{type:"application/json"}),
     new File([exportMd(calc,meta)],"control_panorama_"+date+".md",{type:"text/markdown"}),...pf];
 }

@@ -1327,7 +1327,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.64</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.71</div>
 </section>
 
 </main>
@@ -1948,8 +1948,23 @@ function dietaProtCopia(metas,hist){
   const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&["kcal","p","c","l"].some(k=>k in x))
     .map(x=>{const o={de:x.de,em:+x.em||0};if("p" in x)o.p=pos(x.p);return o;})
     .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
-  return {p:pos(M.p),em:+M.em||0,hist:h};
+  // EV4.1 (CX-31, v7.70): o mínimo de proteína por refeição ("pulso") também é do Dieta, com data: metas.pulseG e as
+  // linhas do hist que trazem pulseG (pulsoEm)
+  const pu=v=>{const n=+v;return isFinite(n)&&n>=1&&n<=99?Math.round(n*10)/10:null;};
+  const ph=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&"pulseG" in x)
+    .map(x=>({de:x.de,em:+x.em||0,pulseG:pu(x.pulseG)})).sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
+  return {p:pos(M.p),em:+M.em||0,hist:h,pulse:pu(M.pulseG),pulseHist:ph};
 }
+// EV4.1 (CX-31, v7.70): mínimo de proteína por refeição (g) vigente no dia k, pela regra do dtPulsoEm do Dieta: o último
+// registro do pulseHist com de <= k; sem nenhum, o pulse atual do Dieta; sem ele, o daqui (settings.protein.pulseG, que
+// fica congelado depois que o Dieta define o seu) e 30 g. pulsoDoDieta: o Dieta já define o mínimo (o campo daqui vira só leitura).
+function pulsoEm(copia,legacy,k){
+  const c=copia&&typeof copia==="object"?copia:{},h=Array.isArray(c.pulseHist)?c.pulseHist:[],pos=v=>+v>0&&+v<100?+v:null;
+  let v=h.length?null:pos(c.pulse);
+  for(const x of h){if(x.de>k)break;v=pos(x.pulseG);}
+  return v||(+legacy>0?+legacy:null)||30;   // v7.71 (CX-131): o legado daqui vale como valia (qualquer positivo), igual ao Dieta
+}
+const pulsoDoDieta=copia=>!!(copia&&((Array.isArray(copia.pulseHist)&&copia.pulseHist.length)||+copia.pulse>0));
 // Meta de proteína (g) vigente no dia k, pela regra do dtMetasEm do Dieta: hoje e adiante (k >= hoje), a meta atual;
 // dia passado, o último registro do histórico com de <= k que traz p (registro sem p mantém o anterior; p null = sem
 // meta); antes do primeiro registro, sem meta; sem histórico, a meta atual. Sem cópia: null.
@@ -2456,7 +2471,8 @@ function trackerLogPatch(log,sessoes,desde){
 // meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
 // Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
 function dietaLogPatch(log,entries,desde,pulseG,dias){
-  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pg=pulseG>0?pulseG:30;
+  // EV4.1 (v7.70): pulseG pode ser um número ou uma função dia → gramas (o mínimo que valia em cada dia)
+  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pgDe=k=>{const v=typeof pulseG==="function"?pulseG(k):pulseG;return v>0?v:30;};
   const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
   for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
     if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
@@ -2476,7 +2492,7 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
     // EV0.1 (CX-30, v7.22): a proteína importada fica com uma casa decimal (a dos itens do Dieta), e o pulso compara esse valor,
     // como o Dieta faz. Antes o Math.round transformava 29,6 g em 30 g e a refeição virava pulso só aqui e no Painel.
     // Registro já importado arredondado (ou com o pulso antigo) é atualizado na reimportação.
-    const g=r1(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    const g=r1(soma[k][R]),d=out[k]||(out[k]={}),pg=pgDe(k);d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
     if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
     if(d.prot[R]===g&&d.meals[R]===(g>=pg)&&src[R]==="dieta")continue;
     (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
@@ -3163,7 +3179,7 @@ async function dtaPull(force){
     const ac=dietaAguaCopia(data.agua,data.metas,data.hist);
     if(JSON.stringify(ac)!==JSON.stringify(db.settings.dietaAgua)){db.settings.dietaAgua=ac;save();refreshViews(["diario","habitos"]);renderWaterNota();}
     if(!data.log||typeof data.log!=="object"){try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}return;}
-    const pt=dietaLogPatch(db.diet.log,data.log,dkey(addDays(today12(),-DTA_DAYS)),pulseG(),data.dias);
+    const pt=dietaLogPatch(db.diet.log,data.log,dkey(addDays(today12(),-DTA_DAYS)),k=>pulseG(k),data.dias);
     try{localStorage.setItem(DTA_SEEN_KEY,ts);}catch(e){}
     const n=pt.add.length+pt.upd.length+pt.del.length;if(!n&&!pt.kcal.length)return;
     const prev=JSON.parse(JSON.stringify(db.diet.log));
@@ -3369,7 +3385,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.64";
+const APP_VERSION="7.71";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4225,7 +4241,8 @@ function markBlock(bid,k=diaDate){
 // plano confirma em 1 toque; o pulso de leucina é calculado: refeição ≥ limiar). Um bloco ancorado numa refeição
 // (blk.meal) fica no horário dela e "Marcar os dois" registra os dois. Regras de distância (ferro × cálcio, zinco,
 // magnésio, NAC) são conferidas no plano e avisam no horário que conflita.
-const pulseG=()=>(db.settings.protein||{}).pulseG||30;
+// EV4.1 (v7.70): o mínimo que valia no dia k (padrão hoje); do Dieta quando ele já o define, senão o daqui
+const pulseG=k=>pulsoEm(db.settings.dietaProt,(db.settings.protein||{}).pulseG,k||todayInput());
 // v7.00: no dia de plantão (pelo ciclo), vale o plano de plantão vindo do Dieta, quando ele existe
 const mealPlantao=k=>{const p=db.settings.mealPlanPlantao;return !!(k&&Array.isArray(p)&&p.length&&isPlantao(rawPlan(k)));};
 const mealPlanOf=k=>mealPlantao(k)?db.settings.mealPlanPlantao:(db.settings.mealPlan||[]);
@@ -4233,7 +4250,7 @@ const mealPlan=(R,k)=>mealPlanOf(k).find(m=>m.id===R)||{id:R,name:"",time:"",pro
 const dayProt=k=>{const e=dietEntry(k);return (e&&e.prot)||{};};
 // Grava a proteína da refeição. meals[R] continua sendo o pulso (≥ limiar), para o histórico e versões antigas.
 function setMealProt(R,g,k){const e=db.diet.log[k]||(db.diet.log[k]={});e.prot=e.prot||{};e.meals=e.meals||{};
-  if(g==null){delete e.prot[R];delete e.meals[R];}else{e.prot[R]=g;e.meals[R]=g>=pulseG();}
+  if(g==null){delete e.prot[R];delete e.meals[R];}else{e.prot[R]=g;e.meals[R]=g>=pulseG(k);}
   if(e.protSrc){delete e.protSrc[R];if(!Object.keys(e.protSrc).length)delete e.protSrc;}}   // v6.60: mexeu à mão → vence o Dieta
 // CX-24 (v7.20): a meta de proteína é a do app Dieta (settings.dietaProt, copiada por dtaPull); k = dia (padrão hoje)
 function proteinGoal(k){const h=todayInput();return {g:dietaProtEm(db.settings.dietaProt,k||h,h),src:"dieta"};}
@@ -4253,7 +4270,7 @@ function linhaTimes(k){const t={};(db.suppSchedule||[]).forEach(b=>b.items.forEa
 function linhaName(id){if(/^R\d$/.test(id)){const p=mealPlan(id);return id+(p.name?" ("+p.name.toLowerCase()+")":"");}
   for(const b of db.suppSchedule||[]){const it=b.items.find(x=>x.id===id);if(it)return it.name.split(/\s\d|\s\(/)[0];}return id;}
 function mealCtl(R,k,prot){
-  const box=document.createElement("div");box.className="ln-meal";const v=prot[R],p=mealPlan(R,k),pg=pulseG();
+  const box=document.createElement("div");box.className="ln-meal";const v=prot[R],p=mealPlan(R,k),pg=pulseG(k);
   const set=g=>{const prev=prot[R]??null;setMealProt(R,g,k);afterDiet();toast(g==null?R+" sem registro":R+" · "+fmtV(g,0)+" g ✓",()=>{setMealProt(R,prev,k);afterDiet();});};
   const chip=(lbl,fn,cls)=>{const b=document.createElement("button");b.type="button";b.className="chip-btn"+(cls?" "+cls:"");b.textContent=lbl;b.onclick=fn;box.appendChild(b);return b;};
   if(v!=null){const de=((dietEntry(k)||{}).protSrc||{})[R]==="dieta";
@@ -4279,7 +4296,7 @@ function blockCtl(b,supps,st,autoOpen,k){
 }
 function renderLinha(){
   const el=$("#linhaList");if(!el)return;
-  const k=diaDate||todayInput(),isToday=k===todayInput(),supps=(db.daily[k]||{}).supps||{},prot=dayProt(k),pg=pulseG();
+  const k=diaDate||todayInput(),isToday=k===todayInput(),supps=(db.daily[k]||{}).supps||{},prot=dayProt(k),pg=pulseG(k);
   if(suppManualDay!==k){suppManual={};lnOpen={};suppManualDay=k;}
   // N1: total do dia contra a meta do app Dieta (CX-24, v7.20) e pulsos calculados.
   const pd=proteinDay(prot,pg),goal=proteinGoal(k),est=protDiaEstado(dietEntry(k)),pct=goal.g?Math.min(100,Math.round(pd.total/goal.g*100)):0,n=mealsOn(k);
@@ -4336,9 +4353,11 @@ function renderMealPlanEditor(){
     `<input data-id="${m.id}" data-f="time" type="time" value="${esc(m.time||"")}"><input data-id="${m.id}" data-f="prot" type="text" inputmode="numeric" class="num" value="${m.prot??""}" placeholder="g"></div>`).join("");
   const gm=proteinGoal().g;   // CX-24 (v7.20): a meta é a do Dieta, só leitura aqui
   el.innerHTML=`<div class="grid2"><div class="field"><label>Meta de proteína (g/dia)</label><div class="mono" style="padding:10px 0">${gm?gm+" g · do Dieta":"— · defina no Dieta"}</div></div>`+
-    `<div class="field"><label>Pulso a partir de (g)</label><input id="mpPulse" type="text" inputmode="numeric" class="num" value="${pr.pulseG??""}"></div></div>`+
+    (pulsoDoDieta(db.settings.dietaProt)   // EV4.1 (v7.70): definido no Dieta (Mais › Metas), com data; só leitura aqui
+      ?`<div class="field"><label>Pulso a partir de (g)</label><div class="mono" style="padding:10px 0">${fmtV(pulseG(),1)} g · do Dieta</div></div></div>`
+      :`<div class="field"><label>Pulso a partir de (g)</label><input id="mpPulse" type="text" inputmode="numeric" class="num" value="${pr.pulseG??""}"></div></div>`)+
     (dt?"":`<div class="muted" style="font-size:var(--fs-1);margin-bottom:6px">Refeição · nome · horário · proteína padrão do plano (g). A meta e o limiar vêm da nutricionista.</div>`)+rows;
-  $("#mpPulse").onchange=e=>{const v=parseFloat(e.target.value);pr.pulseG=v>0&&v<100?v:pr.pulseG;save();renderLinha();renderMealPlanEditor();refreshViews(["habitos"]);};
+  if($("#mpPulse"))$("#mpPulse").onchange=e=>{const v=parseFloat(e.target.value);pr.pulseG=v>0&&v<100?v:pr.pulseG;save();renderLinha();renderMealPlanEditor();refreshViews(["habitos"]);};
   el.querySelectorAll(".mp-row input").forEach(i=>i.onchange=()=>{const m=db.settings.mealPlan.find(x=>x.id===i.dataset.id),f=i.dataset.f;if(!m)return;
     if(f==="prot"){const v=parseFloat(i.value);m.prot=isNaN(v)?null:v;}else m[f]=i.value.trim();save();renderLinha();});
   renderRuleEditor();
@@ -7406,7 +7425,7 @@ function mealKeys(k){const n=mealsOn(k),ks=[];for(let i=1;i<=n;i++)ks.push("R"+i
 function pulseBands(){const n=mealsN();return {good:Math.ceil(2*n/3),mid:Math.ceil(n/3)};}
 function pulseColor(c){const b=pulseBands();return c>=b.good?HEAT.high:c>=b.mid?HEAT.mid:HEAT.low;}
 // v5.40 (N1): dia com proteína registrada conta pulso pelo limiar; dias antigos, pela marcação manual.
-function pulseCount(k){const e=dietEntry(k);if(e&&e.prot&&Object.keys(e.prot).length)return proteinDay(e.prot,pulseG()).pulses;return e&&e.meals?Object.values(e.meals).filter(Boolean).length:0;}
+function pulseCount(k){const e=dietEntry(k);if(e&&e.prot&&Object.keys(e.prot).length)return proteinDay(e.prot,pulseG(k)).pulses;return e&&e.meals?Object.values(e.meals).filter(Boolean).length:0;}
 function pulseLogged(k){const e=dietEntry(k);return !!(e&&((e.prot&&Object.keys(e.prot).length)||(e.meals&&Object.keys(e.meals).length)));}
 // v5.40 (N1): a dieta é desenhada pela linha do dia; "Bati a proteína" e a marcação manual de pulsos saíram.
 function renderDietCard(){renderLinha();}
@@ -7418,7 +7437,7 @@ function protein28(){
   const goal=proteinGoal().g,h=todayInput();let ps=0,pc=0,hit=0,comMeta=0,parcial=0,manual=0;
   for(let i=0;i<28;i++){const k=dkey(addDays(today12(),-i)),st=protDiaEstado(dietEntry(k));
     if(st==="parcial"){parcial++;continue;}if(st==="manual"){manual++;continue;}if(st!=="fechado")continue;
-    const t=proteinDay(dayProt(k),pulseG()).total,g=dietaProtEm(db.settings.dietaProt,k,h);ps+=t;pc++;if(g){comMeta++;if(t>=g)hit++;}}
+    const t=proteinDay(dayProt(k),pulseG(k)).total,g=dietaProtEm(db.settings.dietaProt,k,h);ps+=t;pc++;if(g){comMeta++;if(t>=g)hit++;}}
   return {goal,ps,pc,hit,comMeta,parcial,manual};
 }
 function renderPulse(){

@@ -938,6 +938,12 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <details id="bioListWrap" style="margin-top:12px"><summary>Registros <span class="hint" id="bioCount" style="margin-left:6px"></span></summary><div id="bioList"></div></details>
   </div>
 
+  <div class="card" data-sec="corpo" id="cardMedidas">
+    <h2>Medidas <span class="hint" id="medHint"></span></h2>
+    <div id="medResumo"></div>
+    <button type="button" class="btn btn-ghost" id="medRegistrar" style="margin-top:10px;min-height:44px">Registrar medidas</button>
+  </div>
+
   <div class="card collapsible" id="cardGoals" data-sec="corpo">
     <h2 class="chead">Metas / objetivos <span class="hint">acompanhamento</span><span class="chev">▾</span></h2>
     <div id="goalProgress" style="margin-top:6px"></div>
@@ -1115,6 +1121,12 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div id="fotoSlots" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px"></div>
     <input id="fotoFile" type="file" accept="image/*" capture="environment" style="display:none">
     <template class="help-src" id="help13">Toque num ângulo para fotografar ou escolher da galeria. A imagem é comprimida (~1080px) e guardada neste aparelho e, com a conta ligada, numa pasta privada da nuvem (só você acessa). Assim ela volta se o navegador limpar os dados e aparece nos outros aparelhos. Foto excluída fica 30 dias na lixeira da nuvem antes de sair de vez.</template>
+  </div>
+
+  <div class="card" id="avCard">
+    <h2>Medidas <span class="hint" id="avDateLbl"></span> <span class="help" data-note-id="helpAv" data-help-title="Medidas corporais">?</span></h2>
+    <div id="avForm"></div>
+    <template class="help-src" id="helpAv">Circunferências com fita, na mesma data das fotos (a data da sessão, acima) ou sem foto. Salvar só a cintura já basta; o resto é opcional. Meça sempre no mesmo ponto e na mesma condição (a linha embaixo de cada campo lembra qual) e, de preferência, de manhã, antes de treinar. As medidas ficam separadas do peso e do InBody: um dia só com cintura não muda as pesagens que o Dieta e o Tracker usam.</template>
   </div>
 
   <div class="card">
@@ -1311,7 +1323,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.41</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.50</div>
 </section>
 
 </main>
@@ -2114,12 +2126,12 @@ function unwrapImport(j){
 }
 // Contagem por coleção e período coberto (primeiro e último dia com registro) — bloco "meta" do pacote.
 // d: o db → {contagens:{coleção: n}, de:"YYYY-MM-DD"|null, ate:"YYYY-MM-DD"|null}
-const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas","photos",
+const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas","photos","avaliacoes",
   "drugs","glp1Drugs","suppSchedule","suppVersions","labMarkers"];
 function exportCounts(d){
   const o=d||{},c={},days=[];
   EXPORT_ARRAYS.forEach(k=>{const a=Array.isArray(o[k])?o[k]:[];c[k]=a.length;
-    if(!["drugs","glp1Drugs","suppSchedule","labMarkers"].includes(k))a.forEach(r=>{const s=r&&(r.date||r.start);if(typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s))days.push(s.slice(0,10));});});
+    if(!["drugs","glp1Drugs","suppSchedule","labMarkers"].includes(k))a.forEach(r=>{const s=r&&(r.date||r.start||r.data);if(typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s))days.push(s.slice(0,10));});});
   [["daily",o.daily],["treino",o.training&&o.training.log],["dieta",o.diet&&o.diet.log]].forEach(([n,m])=>{
     const ks=m&&typeof m==="object"?Object.keys(m).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)):[];c[n]=ks.length;days.push(...ks);});
   days.sort();
@@ -2654,6 +2666,49 @@ function fotoPlano(meta,locais,agora,dias){
     if(v.length)r.purgarLixo.push({id,paths:v.flatMap(x=>[x.path,x.thumb]).filter(Boolean)});});
   return r;
 }
+// ---------- Medidas corporais (EV2, CX-26, Q34; v7.50) ----------
+// db.avaliacoes = [{id, data "AAAA-MM-DD", medidas {chave: cm}, metodo, obs, em}] — uma por data, separada de biometrics
+// (uma medida avulsa nunca vira a "biometria mais próxima" nem mexe no peso e no InBody). Mescla por id (merge3).
+// AV_MEDIDAS: [chave, nome, bilateral, principal, orientação]. Bilateral grava chave_d e chave_e.
+const AV_MEDIDAS=[
+  ["cintura","Cintura",false,true,"No meio entre a última costela e o osso do quadril, em pé, no fim de uma expiração normal, sem encolher a barriga."],
+  ["abdomen","Abdômen",false,true,"Na altura do umbigo, em pé, no fim de uma expiração normal."],
+  ["quadril","Quadril",false,true,"Na parte mais larga dos glúteos, pés juntos."],
+  ["peitoral","Peitoral",false,true,"Na linha dos mamilos, braços soltos, no fim de uma expiração normal."],
+  ["braco_rel","Braço relaxado",true,true,"No meio entre o ombro e o cotovelo, braço solto ao lado do corpo."],
+  ["braco_con","Braço contraído",true,true,"Na parte mais alta do bíceps, cotovelo dobrado a 90° e músculo contraído."],
+  ["coxa","Coxa",true,true,"Logo abaixo da dobra do glúteo, em pé, com o peso nas duas pernas."],
+  ["panturrilha","Panturrilha",true,true,"Na parte mais grossa, em pé, com o peso nas duas pernas."],
+  ["pescoco","Pescoço",false,false,"Logo abaixo do pomo de adão, olhando para a frente."],
+  ["ombros","Ombros",false,false,"Na parte mais larga dos ombros, braços soltos."],
+  ["antebraco","Antebraço",true,false,"Na parte mais grossa, braço estendido e mão relaxada."]];
+const AV_METODOS=[["fita_eu","Fita, eu mesmo"],["fita_outro","Fita, outra pessoa"],["profissional","Avaliação profissional"]];
+// chaves de campo (bilateral → _d e _e), na ordem do catálogo
+const avCampos=()=>AV_MEDIDAS.flatMap(([k,,bi])=>bi?[k+"_d",k+"_e"]:[k]);
+// nome com lado: "Coxa D"
+function avNome(c){const m=c.match(/^(.*)_(d|e)$/),k=m&&AV_MEDIDAS.some(x=>x[0]===m[1]&&x[2])?m[1]:c,def=AV_MEDIDAS.find(x=>x[0]===k);
+  return def?def[1]+(k!==c?(m[2]==="d"?" D":" E"):""):c;}
+// "87,5" / "87.5" → 87.5 (uma casa); vazio → null; fora de 10–250 cm → NaN
+function avNum(s){const v=String(s==null?"":s).trim().replace(",",".");if(v==="")return null;const n=Number(v);
+  return isFinite(n)&&n>=10&&n<=250?Math.round(n*10)/10:NaN;}
+// avaliação de uma data (a mais recente se houver duas por mesclagem)
+function avDoDia(avs,data){return (Array.isArray(avs)?avs:[]).filter(a=>a&&a.data===data).sort((x,y)=>(y.em||0)-(x.em||0))[0]||null;}
+// datas com avaliação, da mais recente para a mais antiga
+function avDatas(avs){return [...new Set((Array.isArray(avs)?avs:[]).filter(a=>a&&a.data&&a.medidas&&Object.keys(a.medidas).length).map(a=>a.data))].sort().reverse();}
+// série de uma medida: [{data, v}] em ordem de data
+function avSerie(avs,c){return avDatas(avs).slice().reverse().map(d=>{const a=avDoDia(avs,d);return a&&a.medidas[c]!=null?{data:d,v:a.medidas[c]}:null;}).filter(Boolean);}
+// comparação entre duas avaliações (qualquer uma pode faltar): linhas só das medidas que existem em alguma delas;
+// dif = depois − antes (uma casa) quando há as duas; metodoMudou quando as duas têm método e ele difere
+function avComparar(a,b){
+  const A=(a&&a.medidas)||{},B=(b&&b.medidas)||{};
+  const linhas=avCampos().filter(c=>A[c]!=null||B[c]!=null).map(c=>({c,nome:avNome(c),antes:A[c]??null,depois:B[c]??null,
+    dif:A[c]!=null&&B[c]!=null?Math.round((B[c]-A[c])*10)/10:null}));
+  return {linhas,metodoMudou:!!(a&&b&&a.metodo&&b.metodo&&a.metodo!==b.metodo)};
+}
+// a avaliação mais perto de uma data, com outra data (para a escolha explícita "usar a de DD/MM"); excluir: a data
+// que já está do outro lado da comparação (não faz sentido comparar uma avaliação com ela mesma)
+function avPerto(avs,data,excluir){const t=+new Date(data+"T12:00:00");let best=null,bd=Infinity;
+  avDatas(avs).forEach(d=>{if(d===data||d===excluir)return;const x=Math.abs(+new Date(d+"T12:00:00")-t);if(x<bd){bd=x;best=d;}});return best;}
 // Lixeira das fotos (v7.40, ensaio 2 da EV1.4): fotos excluídas cujo arquivo ainda está na nuvem (lápide com até
 // FOTO_LIXO_DIAS; depois disso o fotoPlano manda purgar). Mais recente primeiro; restam = dias até sair de vez.
 function fotoLixeira(meta,agora,dias){
@@ -3235,7 +3290,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.41";
+const APP_VERSION="7.50";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3281,7 +3336,7 @@ function fresh(){
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
       suppRev:SUPP_SCHEDULE_REV,meals:6,
       coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO))},
-    push:{subs:{},agenda:null},temas:[],photos:[]};
+    push:{subs:{},agenda:null},temas:[],photos:[],avaliacoes:[]};
 }
 function migrate(r){
   r.schemaVersion=2;
@@ -3340,7 +3395,7 @@ function migrate(r){
   if((s.suppRev||0)<SUPP_SCHEDULE_REV){r.suppSchedule=JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));s.suppRev=SUPP_SCHEDULE_REV;}
   if(s.meals==null)s.meals=6;
   // v5.40 (M1, M2, K1, M3, N1, N2): coleções e ajustes novos — todos aditivos.
-  ["labMarkers","changes","mrpa","consults","temas","photos"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});   // temas: AU16 (v6.90) · photos: FT1 (v7.10)
+  ["labMarkers","changes","mrpa","consults","temas","photos","avaliacoes"].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[];});   // avaliacoes: EV2 (v7.50)   // temas: AU16 (v6.90) · photos: FT1 (v7.10)
   r.suppSchedule.forEach(b=>{if(b.meal===undefined)b.meal=DEFAULT_BLOCK_MEAL[b.id]||null;});   // âncora na refeição (N2)
   if(!Array.isArray(r.suppVersions)||!r.suppVersions.length)                                 // versão-base do cronograma (M2)
     r.suppVersions=[{id:"v0",date:Object.keys(r.daily).sort()[0]||todayInput(),base:true,schedule:JSON.parse(JSON.stringify(r.suppSchedule))}];
@@ -3649,7 +3704,7 @@ const VIEW_RENDER={
   mudancas:()=>renderChanges(),
   charts:()=>{fillPhaseFilter();renderFreq();renderConc();renderSS();renderUsagePeriods();renderProtocolAdherence();renderCorr();renderGlpLevel();renderGlpResult();updatePhaseTags();},
   habitos:()=>{renderAppAdherence();renderTrainHeat();renderTrainScore();renderDietHeat();renderDietScore();renderPulse();renderPulseHeat();renderAdherence();renderAdhResult();renderDiaryChart();},
-  bio:()=>{renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
+  bio:()=>{renderMedidasCorpo();renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
   fotos:()=>renderFotos(),
   consulta:()=>{renderConsulta();renderTemas();},
   data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();}
@@ -6887,7 +6942,55 @@ function photoFor(date,angle){return photoCache.find(p=>p.date===date&&p.angle==
 function photoDates(angle){return [...new Set(photoCache.filter(p=>!angle||p.angle===angle).map(p=>p.date))].sort((a,b)=>new Date(b)-new Date(a));}
 function compressImage(file,maxDim,q){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(Math.max(w,h)>maxDim){const s=maxDim/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);res({dataUrl:cv.toDataURL("image/jpeg",q),w,h});};img.onerror=()=>rej();img.src=fr.result;};fr.onerror=()=>rej();fr.readAsDataURL(file);});}
 function bioNear(dateStr){const t=+new Date(dateStr+"T12:00:00");let best=null,bd=1e15;db.biometrics.forEach(b=>{const d=Math.abs(+new Date(b.date)-t);if(d<bd){bd=d;best=b;}});return (best&&bd<=14*864e5)?best:null;}
-function renderFotos(){renderFotoCapture();renderFotoCompare();renderFotoTimeline();renderFotoLixeira();}
+function renderFotos(){renderFotoCapture();renderAvForm();renderFotoCompare();renderFotoTimeline();renderFotoLixeira();}
+// ---------- Medidas corporais (EV2, CX-26; v7.50) ----------
+// Editor no cartão "Medidas" de Mais › Fotos, na data da sessão (#fotoDate). Uma avaliação por data: salvar de novo edita.
+const avMetodoNome=k=>(AV_METODOS.find(m=>m[0]===k)||[,k||"—"])[1];
+const avCm=v=>v==null?"—":fmtN(v,1);
+function renderAvForm(){
+  const box=$("#avForm");if(!box)return;
+  const data=$("#fotoDate").value||todayInput(),a=avDoDia(db.avaliacoes,data),M=(a&&a.medidas)||{};
+  setText("avDateLbl",fmtD(data)+(a?" · já registradas":""));
+  const ultMet=(db.avaliacoes.slice().sort((x,y)=>(y.em||0)-(x.em||0))[0]||{}).metodo||"fita_eu";
+  const campo=(c,lbl)=>'<div class="field" style="margin:0"><label for="av_'+c+'">'+lbl+'</label><input id="av_'+c+'" type="text" inputmode="decimal" class="num" placeholder="cm" value="'+(M[c]!=null?String(M[c]):"")+'"></div>';
+  const linha=([k,nome,bi,,ori])=>'<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="font-size:var(--fs-3);margin-bottom:6px">'+esc(nome)+(bi?"":"")+'</div>'+
+    (bi?'<div class="grid2">'+campo(k+"_d","Direita (cm)")+campo(k+"_e","Esquerda (cm)")+'</div>':'<div class="grid2">'+campo(k,"cm")+'<div></div></div>')+
+    '<div class="muted" style="font-size:var(--fs-2);margin-top:4px">'+esc(ori)+'</div></div>';
+  const comps=AV_MEDIDAS.filter(m=>!m[3]),temComp=comps.some(([k,,bi])=>bi?(M[k+"_d"]!=null||M[k+"_e"]!=null):M[k]!=null);
+  box.innerHTML=AV_MEDIDAS.filter(m=>m[3]).map(linha).join("")+
+    '<details style="margin-top:8px"'+(temComp?" open":"")+'><summary>Mais medidas (opcional)</summary>'+comps.map(linha).join("")+'</details>'+
+    '<div class="grid2" style="margin-top:12px"><div class="field"><label for="avMetodo">Como mediu</label><select id="avMetodo">'+
+      AV_METODOS.map(([k,n])=>'<option value="'+k+'"'+(((a&&a.metodo)||ultMet)===k?" selected":"")+'>'+n+'</option>').join("")+'</select></div>'+
+    '<div class="field"><label for="avObs">Observação</label><input id="avObs" type="text" maxlength="120" placeholder="ex.: depois do treino" value="'+esc((a&&a.obs)||"")+'"></div></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn" id="avSalvar" style="min-height:44px">'+(a?"Salvar alterações":"Salvar medidas")+'</button>'+
+    (a?'<button type="button" class="btn btn-ghost" id="avApagar" style="min-height:44px">Apagar as medidas de '+fmtD(data)+'</button>':"")+'</div>';
+  $("#avSalvar").onclick=()=>{
+    const med={},ruins=[];
+    avCampos().forEach(c=>{const el=$("#av_"+c);if(!el)return;const v=avNum(el.value);if(v===null)return;if(Number.isNaN(v))ruins.push(avNome(c));else med[c]=v;});
+    if(ruins.length)return toast("Confira "+ruins.slice(0,3).join(", ")+" (em cm, entre 10 e 250)");
+    if(!Object.keys(med).length)return toast("Informe ao menos uma medida (a cintura já basta)");
+    const ex=avDoDia(db.avaliacoes,data),novo={id:ex?ex.id:uid(),data,medidas:med,metodo:$("#avMetodo").value,obs:($("#avObs").value||"").trim()||null,em:Date.now()};
+    db.avaliacoes=db.avaliacoes.filter(x=>!(x&&x.data===data));db.avaliacoes.push(novo);
+    save();renderFotos();refreshViews(["bio"]);toast(ex?"Medidas de "+fmtD(data)+" atualizadas":"Medidas de "+fmtD(data)+" salvas");
+  };
+  if(a)$("#avApagar").onclick=()=>{
+    const antes=db.avaliacoes.filter(x=>x&&x.data===data);db.avaliacoes=db.avaliacoes.filter(x=>!(x&&x.data===data));
+    save();renderFotos();refreshViews(["bio"]);
+    toast("Medidas de "+fmtD(data)+" apagadas",()=>{db.avaliacoes=db.avaliacoes.filter(x=>!(x&&x.data===data)).concat(antes);save();renderFotos();refreshViews(["bio"]);});
+  };
+}
+// Saúde › Corpo: última avaliação com data e a evolução das principais; o botão abre o mesmo editor em Fotos, na data de hoje
+function renderMedidasCorpo(){
+  const el=$("#medResumo");if(!el)return;const ds=avDatas(db.avaliacoes);
+  setText("medHint",ds.length?"última em "+fmtD(ds[0]):"");
+  if(!ds.length){el.innerHTML='<div class="muted" style="font-size:var(--fs-3)">Nenhuma medida ainda. A cintura medida a cada 2 a 4 semanas, no mesmo ponto, já mostra a tendência junto com as fotos.</div>';}
+  else{const ult=avDoDia(db.avaliacoes,ds[0]);
+    const rows=avCampos().filter(c=>ult.medidas[c]!=null).map(c=>{const s=avSerie(db.avaliacoes,c),i=s.length-1,ant=i>0?s[i-1]:null,dif=ant?Math.round((s[i].v-ant.v)*10)/10:null;
+      return '<div class="rline" style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(avNome(c))+'</span><span class="num">'+avCm(s[i].v)+' cm'+
+        (dif!=null?' <span class="muted">('+(dif>0?"+":"")+fmtN(dif,1)+' desde '+fmtD(ant.data)+')</span>':"")+'</span></div>';}).join("");
+    el.innerHTML=rows+'<div class="muted" style="font-size:var(--fs-2);margin-top:6px">'+esc(avMetodoNome(ult.metodo))+(ult.obs?" · "+esc(ult.obs):"")+'. Diferença em cm, sem julgar: a mesma medida, no mesmo ponto, mostra a tendência.</div>';}
+  $("#medRegistrar").onclick=()=>{goView("fotos");$("#fotoDate").value=todayInput();renderFotos();setTimeout(()=>{const c=$("#avCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});},60);};
+}
 // Lixeira das fotos (v7.40): lista as excluídas que ainda estão na nuvem, com miniatura (baixada do bucket) e Restaurar.
 // Restaurar tira a lápide (del) do registro; o fotoSync vê o registro sem cópia local e baixa a foto. Sem conta não dá:
 // a cópia local sai na exclusão e o arquivo só existe na nuvem.
@@ -6937,16 +7040,37 @@ function renderFotoCompare(){
   const angBox=$("#cmpAngles");if(!angBox)return;
   angBox.innerHTML="";
   ANGLES.forEach(([ang,lbl])=>{const b=document.createElement("button");b.className="angbtn"+(ang===compareAngle?" on":"");b.textContent=lbl;b.onclick=()=>{compareAngle=ang;renderFotoCompare();};angBox.appendChild(b);});
-  const dates=photoDates(compareAngle);const selA=$("#cmpA"),selB=$("#cmpB");
-  const pA=selA.value,pB=selB.value;const opts=dates.map(d=>'<option value="'+d+'">'+fmtD(d)+'</option>').join("");
+  // EV2 (v7.50): datas com foto neste ângulo ou com medidas; a opção diz o que a data tem
+  const comFoto=new Set(photoDates(compareAngle)),comMed=new Set(avDatas(db.avaliacoes));
+  const dates=[...new Set([...comFoto,...comMed])].sort((a,b)=>new Date(b)-new Date(a));const selA=$("#cmpA"),selB=$("#cmpB");
+  const tag=d=>comFoto.has(d)&&comMed.has(d)?"foto e medidas":comFoto.has(d)?"foto":"só medidas";
+  const pA=selA.value,pB=selB.value;const opts=dates.map(d=>'<option value="'+d+'">'+fmtD(d)+' · '+tag(d)+'</option>').join("");
   selA.innerHTML=opts;selB.innerHTML=opts;
   if(dates.length){selA.value=dates.includes(pA)?pA:dates[dates.length-1];selB.value=dates.includes(pB)?pB:dates[0];}
-  selA.onchange=drawCompare;selB.onchange=drawCompare;drawCompare();
+  selA.onchange=()=>{_avUsa.a=null;drawCompare();};selB.onchange=()=>{_avUsa.b=null;drawCompare();};drawCompare();
 }
+// medida de outra data, só por escolha explícita ("Usar a de DD/MM"); some ao trocar a data no seletor
+const _avUsa={a:null,b:null};
+function cmpMedidas(a,b){
+  const da=_avUsa.a||a,db_=_avUsa.b||b,A=avDoDia(db.avaliacoes,da),B=avDoDia(db.avaliacoes,db_);
+  if(!A&&!B)return "";
+  const cmp=avComparar(A,B);
+  const lado=(lbl,d,real,av,k)=>{const outro=k==="a"?db_:da;if(av)return '<div class="muted" style="font-size:var(--fs-2)">'+lbl+': medidas de '+fmtD(real)+(real!==d?' (escolhida; a data comparada é '+fmtD(d)+')':"")+'</div>';
+    const p=avPerto(db.avaliacoes,d,outro);return '<div class="muted" style="font-size:var(--fs-2)">'+lbl+': sem medida em '+fmtD(d)+(p?' · <button type="button" class="btn-ghost btn-sm" data-avusa="'+k+'" data-d="'+p+'" style="min-height:44px">Usar a de '+fmtD(p)+'</button>':"")+'</div>';};
+  let h='<div style="margin-top:14px"><div style="font-size:var(--fs-3);font-weight:600;margin-bottom:6px">Medidas</div>'+lado("Antes",a,da,A,"a")+lado("Depois",b,db_,B,"b");
+  if(cmp.metodoMudou)h+='<div class="note" style="margin-top:6px">O método mudou entre as duas datas ('+esc(avMetodoNome(A.metodo))+' → '+esc(avMetodoNome(B.metodo))+'): parte da diferença pode ser da medição.</div>';
+  h+='<table class="cs-tab" style="margin-top:8px"><thead><tr><th style="text-align:left">Medida</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead><tbody>'+
+    cmp.linhas.map(l=>'<tr><td>'+esc(l.nome)+'</td><td class="num" style="text-align:center">'+(l.antes==null?'<span class="muted">sem medida</span>':avCm(l.antes))+'</td><td class="num" style="text-align:center">'+(l.depois==null?'<span class="muted">sem medida</span>':avCm(l.depois))+'</td><td class="num" style="text-align:center">'+(l.dif==null?"—":(l.dif>0?"+":"")+fmtN(l.dif,1)+" cm")+'</td></tr>').join("")+'</tbody></table></div>';
+  return h;
+}
+function ligaAvUsa(el){el.querySelectorAll("[data-avusa]").forEach(btn=>btn.onclick=()=>{_avUsa[btn.dataset.avusa]=btn.dataset.d;drawCompare();});}
 function drawCompare(){
   const el=$("#cmpView");if(!el)return;
   const a=$("#cmpA").value,b=$("#cmpB").value;const pa=photoFor(a,compareAngle),pb=photoFor(b,compareAngle);
-  if(!pa||!pb){el.innerHTML='<div class="empty">Registre ao menos duas datas neste ângulo para comparar.</div>';return;}
+  if(!a||!b){el.innerHTML='<div class="empty">Registre ao menos duas datas (com foto neste ângulo ou com medidas) para comparar.</div>';return;}
+  if(!pa||!pb){const cel=(p,d,tagL,hl)=>p?'<div><div class="ftile" style="height:210px;cursor:default"><img src="'+p.dataUrl+'"><span class="fdchip"'+(hl?' style="background:rgba(240,180,76,.9);color:#1a1200"':'')+'>'+fmtD(d)+' · '+tagL+'</span></div></div>'
+      :'<div><div class="ftile" style="height:210px;cursor:default;display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:var(--fs-2);text-align:center;padding:8px">'+fmtD(d)+' · '+tagL+'<br>sem foto neste ângulo</span></div></div>';
+    el.innerHTML='<div class="grid2">'+cel(pa,a,"antes",false)+cel(pb,b,"depois",true)+'</div>'+cmpMedidas(a,b);ligaAvUsa(el);return;}
   const ba=bioNear(a),bb=bioNear(b);
   const cell=(p,d,bio,tag,hl)=>'<div><div class="ftile" style="height:210px;cursor:default"><img src="'+p.dataUrl+'"><span class="fdchip"'+(hl?' style="background:rgba(240,180,76,.9);color:#1a1200"':'')+'>'+fmtD(d)+' · '+tag+'</span></div><div style="display:flex;justify-content:space-between;font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-1);font-weight:600;margin-top:6px"><span>'+(bio&&bio.weight!=null?fmtN(bio.weight,1)+" kg":"—")+'</span><span style="color:var(--muted)">'+(bio&&bio.bf!=null?fmtN(bio.bf,1)+"%":"—")+'</span></div></div>';
   let html='<div class="grid2">'+cell(pa,a,ba,"antes",false)+cell(pb,b,bb,"depois",true)+'</div>';
@@ -6956,17 +7080,22 @@ function drawCompare(){
     if(ba.smm!=null&&bb.smm!=null){const ds=bb.smm-ba.smm;pills.push(["MME "+(ds>0?"+":"")+fmtN(ds,1),ds>0]);}
     if(pills.length)html+='<div style="display:flex;gap:6px;margin-top:10px">'+pills.map(p=>'<span style="flex:1;text-align:center;font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-1);font-weight:600;padding:6px 2px;border-radius:var(--r-in);background:'+(p[1]?"rgba(52,211,153,.13)":"rgba(248,113,113,.13)")+';color:'+(p[1]?"var(--green)":"var(--red)")+'">'+p[0]+'</span>').join("")+'</div>';
   } else html+='<div class="note" style="margin-top:8px">Sem biometria a ±14d de uma das datas — registre peso/%GC na aba Saúde para ver os deltas.</div>';
-  el.innerHTML=html;
+  el.innerHTML=html+cmpMedidas(a,b);ligaAvUsa(el);
 }
 function renderFotoTimeline(){
   const el=$("#fotoTimeline");if(!el)return;
-  setText("fotoCount",photoCache.length+(photoCache.length===1?" foto":" fotos"));renderFotoNuvem();
-  const dates=photoDates();
-  if(!dates.length){el.innerHTML='<div class="empty">Nenhuma foto ainda.</div>';return;}
+  const nAv=avDatas(db.avaliacoes).length;
+  setText("fotoCount",photoCache.length+(photoCache.length===1?" foto":" fotos")+(nAv?" · "+nAv+(nAv===1?" data com medidas":" datas com medidas"):""));renderFotoNuvem();
+  const dates=[...new Set([...photoDates(),...avDatas(db.avaliacoes)])].sort((a,b)=>new Date(b)-new Date(a));   // EV2: também as datas só com medidas
+  if(!dates.length){el.innerHTML='<div class="empty">Nenhuma foto nem medida ainda.</div>';return;}
   el.innerHTML="";
   dates.forEach(d=>{
     const row=document.createElement("div");row.style.cssText="padding:10px 0;border-bottom:1px solid var(--line)";
     row.innerHTML='<div style="font-family:\'IBM Plex Mono\',monospace;font-size:var(--fs-2);color:var(--muted);margin-bottom:6px">'+fmtD(d)+'</div>';
+    // EV2 (v7.50): a linha da data mostra as medidas; data só com medidas fica sem a grade de fotos
+    {const av=avDoDia(db.avaliacoes,d);if(av){const cs=avCampos().filter(c=>av.medidas[c]!=null),txt=cs.slice(0,3).map(c=>avNome(c)+" "+avCm(av.medidas[c])).join(" · ")+(cs.length>3?" · +"+(cs.length-3):"");
+      row.innerHTML+='<div style="font-size:var(--fs-2);margin-bottom:6px">Medidas (cm): '+esc(txt)+'</div>';}
+     if(!photoCache.some(p=>p.date===d)){row.innerHTML+='<div class="muted" style="font-size:var(--fs-2)">sem fotos nesta data</div>';el.appendChild(row);return;}}
     const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(3,1fr);gap:8px";
     ANGLES.forEach(([ang,lbl])=>{
       const p=photoFor(d,ang);const cell=document.createElement("div");
@@ -6985,7 +7114,7 @@ function renderFotoTimeline(){
 }
 function initFotos(){
   if($("#fotoDate")&&!$("#fotoDate").value)$("#fotoDate").value=todayInput();
-  if($("#fotoDate"))$("#fotoDate").onchange=renderFotoCapture;
+  if($("#fotoDate"))$("#fotoDate").onchange=()=>{renderFotoCapture();renderAvForm();};
   const fi=$("#fotoFile");
   if(fi)fi.onchange=async e=>{
     const f=e.target.files&&e.target.files[0];if(!f){return;}
@@ -7432,6 +7561,7 @@ const EXPORT_FIELDS={
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
   consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
+  avaliacoes:"Medidas corporais (EV2, v7.50): {id, data 'AAAA-MM-DD', medidas {chave: cm}, metodo (fita_eu, fita_outro, profissional), obs, em}. Uma por data. Chaves: cintura, abdomen, quadril, peitoral, braco_rel_d/_e, braco_con_d/_e, coxa_d/_e, panturrilha_d/_e (grupo principal) e pescoco, ombros, antebraco_d/_e (complementares); _d e _e = lado direito e esquerdo. Separadas de biometrics: não mexem no peso nem no InBody.",
   photos:"Fotos na nuvem (FT1, v7.10): só o registro de cada foto de progresso e da folha do InBody; a imagem fica no aparelho e no armazenamento privado do Supabase (bucket 'fotos'), fora deste pacote (marque 'fotos' para incluir os arquivos). {id ('AAAA-MM-DD_angulo' ou 'inbody_<id da biometria>'), date, angle 'frente'|'costas'|'lateral'|'inbody', bio (id da biometria, na folha), path e thumb (caminho no bucket), hash, bytes, w, h, created (ms), del (ms da exclusão; o arquivo sai do bucket 30 dias depois), lixo [{path, thumb, em}] (versões trocadas, apagadas 30 dias depois)}",
   temas:"Temas para o médico (v6.90):{id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data)}.",
   daily:"Diário por dia 'YYYY-MM-DD': {cardio {disp falta de ar 0–4 (0 nenhuma, 1 só em esforço forte, 2 ao subir escada ou andar rápido, 3 faz parar ao andar no plano, 4 em atividades leves ou em repouso), palp palpitação, edema inchaço nas pernas, tont tontura} (v6.90), water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",

@@ -524,6 +524,10 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <div id="resumoBp"></div>
     <div id="resumoAgenda"></div>
   </div>
+  <div class="card" id="destCard" style="display:none">
+    <h2>Destaques <span class="hint">informativo · não é aviso de saúde</span></h2>
+    <div id="destBox"></div>
+  </div>
   <div class="card">
     <h2>Fechar o dia <span class="hint" id="ritualStreak"></span></h2>
     <p class="muted" id="ritualRegra" style="font-size:var(--fs-1);margin:-4px 0 10px">A sequência conta o dia com treino ou descanso registrado e a alimentação avaliada aqui (No plano, Parcial ou Fora), avaliada no Dieta (“Como foi o plano?”) ou com o dia fechado lá.</p>
@@ -855,6 +859,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card">
     <h2>Consistência do treino <span class="hint" id="trainStreak"></span></h2>
     <div class="kpi k3" id="trainScoreKpi"></div>
+    <div class="muted" id="trainCob" style="font-size:var(--fs-1);margin:8px 0 0"></div>
     <div class="muted" style="font-size:var(--fs-1);margin:8px 0 6px">Plano × realizado — últimas ~12 semanas (descanso no plano conta como acerto)</div>
     <div class="heat" id="trainHeat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem reg.</span><span><i style="background:#3FC28A"></i>treino no plano</span><span><i style="background:#4F8DEF"></i>descanso no plano</span><span><i style="background:#F0B44C"></i>fora do plano</span></div>
@@ -862,6 +867,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card">
     <h2>Adesão à dieta <span class="hint" id="dietStreak"></span></h2>
     <div class="kpi k3" id="dietScoreKpi"></div>
+    <div class="muted" id="dietCob" style="font-size:var(--fs-1);margin:8px 0 0"></div>
     <div class="muted" style="font-size:var(--fs-1);margin:8px 0 6px">Últimas ~12 semanas</div>
     <div class="heat" id="dietHeat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem reg.</span><span><i style="background:#8C2F25"></i>fora</span><span><i style="background:#F0B44C"></i>parcial</span><span><i style="background:#3FC28A"></i>no plano</span></div>
@@ -876,6 +882,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card">
     <h2>Adesão aos suplementos <span class="hint" id="adhStreak"></span></h2>
     <div class="kpi k3" id="adhKpi"></div>
+    <div class="muted" id="adhCob" style="font-size:var(--fs-1);margin:8px 0 0"></div>
     <div class="muted" style="font-size:var(--fs-1);margin:2px 0 6px">Últimas ~12 semanas (toque num dia para abri-lo)</div>
     <div class="heat" id="heat"></div>
     <div class="legend"><span><i style="background:#2A3038"></i>sem registro</span><span><i style="background:#8C2F25"></i>baixa</span><span><i style="background:#F0B44C"></i>média</span><span><i style="background:#3FC28A"></i>alta</span></div>
@@ -886,7 +893,8 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   <div class="card">
     <h2>Adesão × resultado <span class="hint">semana a semana</span> <span class="help" data-note-id="help2" data-help-title="Adesão × resultado">?</span></h2>
     <div class="chart-wrap tall"><canvas id="chAdhResult"></canvas></div>
-    <template class="help-src" id="help2">Barras = adesão média (treino + dieta) por semana; linha = peso médio da semana. Liga disciplina a resultado — leitura, não cobrança.</template>
+    <div class="muted" id="adhResCob" style="font-size:var(--fs-1);margin-top:6px"></div>
+    <template class="help-src" id="help2">Barras = adesão média (treino + dieta) por semana, só dos dias com registro; linha = peso médio da semana. A mesma conta aparece no Painel (Adesão › Adesão × resultado). Associação, não causa.</template>
   </div>
   <div class="card">
     <h2>Tendência de sono e água <span class="hint">14 dias</span></h2>
@@ -1260,6 +1268,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <input type="checkbox" id="setInbody" style="width:20px;height:20px">
       <label for="setInbody" style="margin:0">Peso só no InBody (sem balança em casa) — uma pendência só, pela biometria completa</label>
     </div>
+    <details style="margin:8px 0"><summary>Destaques do Resumo</summary><div id="destOpts" style="margin-top:6px"></div></details>
     <details style="margin:8px 0"><summary>Ciclo de treino <span class="help" data-note-id="help15" data-help-title="Ciclo de treino" data-help-inline="1">?</span></summary>
       <div style="margin-top:9px">
         <div class="field"><label>Sequência do ciclo (vírgula; use "plantão", "descanso", "Regenerativo" ou a letra da ficha). Plantão e descanso são dias sem treino; as fichas rotacionam. Padrão: A, B, C, plantão.</label>
@@ -1328,7 +1337,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.30</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.51</div>
 </section>
 
 </main>
@@ -1886,6 +1895,98 @@ const CHANGE_KINDS={
   other:{lbl:"Outra",markers:[],days:null,txt:""}
 };
 const addDaysKey=(k,n)=>{const d=new Date(k+"T12:00:00");d.setDate(d.getDate()+n);const z=x=>String(x).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());};
+// EV8.2 (Q5, Q31, 16/12/2026): completude e adesão separadas numa janela de n dias até `ate` (inclusive).
+// val(k) → 0–1, ou null sem registro: dia sem registro não é falha (sai da adesão e aparece na completude).
+// ini = primeiro dia com registro da trilha (primeiroRegistro; null = nunca): oportunidades = dias da janela desde ele.
+// Devolve {pct: adesão em % (média dos dias com registro) ou null, c: dias com registro, opp: oportunidades, n}.
+// O Painel espelha no pnJanela: mudou aqui, mude lá e o teste.
+function adesaoJanela(val,ate,n,ini){
+  let s=0,c=0,opp=0;
+  for(let i=n-1;i>=0;i--){const k=addDaysKey(ate,-i);if(ini&&k<ini)continue;opp++;const v=val(k);if(v!=null){s+=v;c++;}}
+  return {pct:c?Math.round(s/c*100):null,c,opp,n};
+}
+// EV8.4 (Q41, decisões do Marcel em 16/12/2026): até três destaques informativos no Resumo, calculados aqui, sem depender
+// do Painel. Candidato = {id, tipo, rel (3 fora da meta ou da faixa · 2 mudou bastante · 1 informativo), faixa (estado: se
+// mudar, o dispensado volta), txt, data (dados até), fonte, lim (limitação)}. Avisos de saúde e pendências ficam fora daqui.
+const DESTAQUE_TIPOS=[["peso","Ritmo do peso"],["habitos","Hábitos da semana"],["prot","Proteína"],["sono","Sono"],["treino","Treinos da semana"]];
+const DESTAQUE_MAX=3,DESTAQUE_DISP_DIAS=7,DESTAQUE_RITMO={perder:[-1.0,-0.5],ganhar:[0.25,0.5],manter:[-0.25,0.25]};   // %/semana, as faixas do Painel (PN_RITMO)
+const dNum=(v,d,sinal)=>(sinal&&v>0?"+":"")+v.toFixed(d).replace("-","−").replace(".",",");
+// escolhe: tipos desligados fora; dispensado some por DESTAQUE_DISP_DIAS enquanto a faixa não muda; mais relevantes primeiro
+function destaquesEscolhe(cands,off,disp,nowMs){
+  const ord=DESTAQUE_TIPOS.map(t=>t[0]),O=off||{},Dp=disp||{};
+  return (cands||[]).filter(c=>c&&!O[c.tipo]).filter(c=>{const d=Dp[c.id];return !(d&&d.faixa===c.faixa&&nowMs-d.em<DESTAQUE_DISP_DIAS*864e5);})
+    .sort((a,b)=>b.rel-a.rel||ord.indexOf(a.tipo)-ord.indexOf(b.tipo)).slice(0,DESTAQUE_MAX);
+}
+// peso: wr = weightRate; wLast = último peso; goalW = meta de peso (settings.goals.weight) ou null; lastKey = dia da última pesagem
+function destaquePeso(wr,wLast,goalW,lastKey){
+  if(!wr||!(wLast>0))return null;
+  const pct=wr.rate/wLast*100,dir=goalW==null?null:goalW<wLast-0.5?"perder":goalW>wLast+0.5?"ganhar":"manter",fx=dir?DESTAQUE_RITMO[dir]:null;
+  const faixa=!fx?"sem meta":pct<fx[0]?"abaixo":pct>fx[1]?"acima":"na faixa";
+  const txt="Peso "+dNum(wr.rate,2,true)+" kg/semana ("+dNum(pct,2,true)+" %/semana)"+(fx?(faixa==="na faixa"?", dentro":", fora")+" da faixa para "+dir+" ("+dNum(fx[0],2,true)+" a "+dNum(fx[1],2,true)+" %/semana)":"; sem meta de peso, sem faixa para comparar");
+  return {id:"peso",tipo:"peso",rel:!fx||faixa==="na faixa"?1:3,faixa,txt,data:lastKey||null,fonte:"Pesagens do Control",
+    lim:wr.mode==="28d"?"regressão de "+wr.n+" pesagens em 28 dias":"só as duas últimas medições (menos de 3 em 28 dias)"};
+}
+// hábitos: lista = [{nome, d7:{pct,c,opp}, ant:{pct,c,opp}, ult}] (adesaoJanela: 7 dias e as 4 semanas antes deles;
+// ult = último dia com registro válido da trilha). CX-170 (v8.51): "dados até" vem só das trilhas que o destaque mostra
+function destaqueHabitos(lista){
+  const ok=(lista||[]).filter(x=>x&&x.d7&&x.d7.pct!=null&&x.d7.c>=3);if(!ok.length)return null;
+  const q=ok.filter(x=>x.ant&&x.ant.pct!=null&&x.ant.c>=7).map(x=>({...x,d:x.d7.pct-x.ant.pct})).sort((a,b)=>a.d-b.d)[0],baixo=ok.slice().sort((a,b)=>a.d7.pct-b.d7.pct)[0];
+  const lim=ok.map(x=>x.nome+" "+x.d7.c+" de "+x.d7.opp+" dias com registro").join("; ")+"; dia sem registro não conta como falha";
+  const base={id:"habitos",tipo:"habitos",fonte:"Diário do Control",lim},ult=a=>a.map(x=>x.ult).filter(Boolean).sort().pop()||null;
+  if(q&&q.d<=-15)return {...base,data:ult([q]),rel:2,faixa:"caiu:"+q.nome,txt:q.nome+": adesão de "+q.d7.pct+"% em 7 dias, "+(-q.d)+" p.p. abaixo das 4 semanas anteriores ("+q.ant.pct+"%)"};
+  if(baixo.d7.pct<60)return {...base,data:ult([baixo]),rel:3,faixa:"baixo:"+baixo.nome,txt:baixo.nome+": adesão de "+baixo.d7.pct+"% em 7 dias"};
+  return {...base,data:ult(ok),rel:1,faixa:"ok",txt:"Adesão em 7 dias: "+ok.map(x=>x.nome.toLowerCase()+" "+x.d7.pct+"%").join(" · ")};
+}
+// proteína: p = protein28 (dias fechados no Dieta com meta); ultimo = último dia fechado
+function destaqueProt(p,ultimo){
+  if(!p||!(p.comMeta>=7))return null;
+  const pct=Math.round(p.hit/p.comMeta*100),fora=(p.parcial||0)+(p.manual||0);
+  return {id:"prot",tipo:"prot",rel:pct<60?3:1,faixa:pct<60?"baixo":pct<80?"medio":"ok",txt:"Proteína na meta do Dieta em "+p.hit+" de "+p.comMeta+" dias fechados ("+pct+"%, 28 dias)",
+    data:ultimo||null,fonte:"Dieta, pela cópia no Control",lim:"só dias fechados no Dieta"+(fora?"; "+fora+(fora===1?" dia fora da conta":" dias fora da conta")+" (abertos ou só anotados aqui)":"")};
+}
+// CX-170 (v8.51): último dia fechado no Dieta com meta vigente (os dias que o protein28 julga), até hoje
+function protUltimoComMeta(log,copia,hoje){
+  const L=log&&typeof log==="object"?log:{};let m=null;
+  Object.keys(L).forEach(k=>{if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=hoje&&protDiaEstado(L[k])==="fechado"&&dietaProtEm(copia,k,hoje)&&(!m||k>m))m=k;});
+  return m;
+}
+// CX-169 (v8.51): treinos dos últimos dias contra o plano. dias = [{plano (o previsto: letra, "descanso", "plantão"…), tipo ("train"|"rest"|null)}];
+// só conta treino em dia de treino do plano (descanso e plantão ficam fora do numerador e do denominador)
+function treinosNoPlano(dias){
+  const rest=x=>(x||"").toLowerCase().slice(0,4)==="desc"||isPlantao(x);let trained=0,planned=0;
+  (dias||[]).forEach(d=>{if(!d||rest(d.plano))return;planned++;if(d.tipo==="train")trained++;});
+  return {trained,planned};
+}
+// sono: s7 = {n, night} das 7 noites até hoje; s14 = o mesmo das 14 noites antes delas
+function destaqueSono(s7,s14,ultimo){
+  if(!s7||s7.n<3)return null;
+  const dif=s14&&s14.n>=5?s7.night-s14.night:null,faixa=s7.night<6?"curto":dif!=null&&dif<=-0.5?"caiu":dif!=null&&dif>=0.5?"subiu":"estavel";
+  return {id:"sono",tipo:"sono",rel:faixa==="curto"?3:faixa==="caiu"||faixa==="subiu"?2:1,faixa,
+    txt:"Sono de "+dNum(s7.night,1)+" h por noite em 7 dias"+(dif!=null?" ("+dNum(dif,1,true)+" h em relação às 14 noites anteriores)":""),
+    data:ultimo||null,fonte:"Diário do Control",lim:s7.n+(s7.n===1?" noite":" noites")+" com horas em 7 dias"+(s14&&s14.n>=5?"; "+s14.n+" nas 14 anteriores":"; poucas noites antes para comparar")};
+}
+// treino: dias de treino do plano nos últimos 7 dias (escala do Control) e quantos tiveram treino registrado
+function destaqueTreino(trained,planned,ultimo){
+  if(!(planned>0)&&!(trained>0))return null;
+  const faixa=trained<planned-1?"abaixo":trained>planned?"acima":"no plano";
+  return {id:"treino",tipo:"treino",rel:faixa==="abaixo"?2:1,faixa,txt:"Treinos: "+trained+" em "+planned+(planned===1?" dia de treino":" dias de treino")+" do plano nos últimos 7 dias",
+    data:ultimo||null,fonte:"Control (com as sessões do Tracker)",lim:"pela escala do Control; descanso e plantão não contam"};
+}
+// EV8.5 (CX-35): adesão × resultado por semana. Uma conta só para o gráfico do Control e o cartão do Painel (CTL.adhSemanas).
+// dias = [{k, treino, dieta}]: nota do dia (0–1) ou null sem registro (não é falha, fica fora); pesos = [{k, w}] na ordem do
+// registro (vale o primeiro do dia, como antes). n semanas de 7 dias terminando em `ate`.
+// → [{de, ate, adh (média dos registros válidos de treino e dieta, %) | null, n (registros válidos), dias (dias com algum), peso | null, nPeso}]
+function adhSemanas(dias,pesos,ate,n){
+  const D={},P={},out=[];(dias||[]).forEach(x=>{if(x&&x.k)D[x.k]=x;});(pesos||[]).forEach(p=>{if(p&&p.k&&p.w!=null&&isFinite(+p.w)&&!(p.k in P))P[p.k]=+p.w;});
+  for(let w=n-1;w>=0;w--){const de=addDaysKey(ate,-w*7-6),fim=addDaysKey(ate,-w*7);let s=0,c=0,dc=0,ws=0,wc=0;
+    for(let i=0;i<7;i++){const k=addDaysKey(de,i),x=D[k];let tem=false;
+      if(x){if(x.treino!=null){s+=x.treino;c++;tem=true;}if(x.dieta!=null){s+=x.dieta;c++;tem=true;}}
+      if(tem)dc++;if(k in P){ws+=P[k];wc++;}}
+    out.push({de,ate:fim,adh:c?Math.round(s/c*100):null,n:c,dias:dc,peso:wc?Math.round(ws/wc*10)/10:null,nPeso:wc});}
+  return out;
+}
+// primeiro dia (AAAA-MM-DD) entre `keys` com registro da trilha (val(k) != null), ou null
+function primeiroRegistro(keys,val){const ks=[...(keys||[])].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();for(const k of ks)if(val(k)!=null)return k;return null;}
 // → {markers, from, to, txt} (janela "YYYY-MM-DD") ou null quando o tipo não pede reteste.
 function retestFor(kind,dateKey){
   const c=CHANGE_KINDS[kind];if(!c||!c.days)return null;
@@ -3500,7 +3601,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.30";
+const APP_VERSION="8.51";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3545,7 +3646,7 @@ function fresh(){
       goals:{weight:null,bf:null,lean:null,fat:null,deadline:null,basis:null},
       personal:{enabled:true,perWeek:3,start:ptWeekStart(todayInput()),initial:0},
       suppRev:SUPP_SCHEDULE_REV,meals:6,
-      coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO))},
+      coProtocol:{merged:true},avisos:JSON.parse(JSON.stringify(AVISOS_PADRAO)),destaquesOff:{},destaquesDisp:{}},
     push:{subs:{},agenda:null},temas:[],photos:[],avaliacoes:[]};
 }
 function migrate(r){
@@ -3566,6 +3667,8 @@ function migrate(r){
   if(s.bpDays==null)s.bpDays=30;            // U2 (v6.00): pressão em casa a cada N dias (0 = só antes da consulta)
   // AU9 (v6.80): avisos no celular — configuração nos settings; inscrições e agenda em r.push (fora da exportação)
   s.avisos=Object.assign(JSON.parse(JSON.stringify(AVISOS_PADRAO)),s.avisos||{});
+  if(!s.destaquesOff||typeof s.destaquesOff!=="object")s.destaquesOff={};   // EV8.4
+  if(!s.destaquesDisp||typeof s.destaquesDisp!=="object")s.destaquesDisp={};
   if(!r.push||typeof r.push!=="object")r.push={subs:{},agenda:null};
   if(!r.push.subs||typeof r.push.subs!=="object")r.push.subs={};
   if(s.heightCm==null)s.heightCm=176;
@@ -3918,7 +4021,7 @@ const VIEW_RENDER={
   bio:()=>{renderMedidasCorpo();renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
   fotos:()=>renderFotos(),
   consulta:()=>{renderConsulta();renderTemas();},
-  data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();}
+  data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();renderDestOpts();}
 };
 // Render sob demanda (F3.6): só a tela visível é desenhada; as outras ficam "sujas" e renderizam ao abrir.
 const dirtyViews=new Set();
@@ -4564,7 +4667,13 @@ function scheduledIds(k){return suppReqIds(suppScheduleAt(db.suppVersions,db.sup
 function takenCount(k){const d=db.daily&&db.daily[k];if(!d||!d.supps)return 0;const ids=scheduledIds(k);return Object.keys(d.supps).filter(x=>d.supps[x]&&ids.has(x)).length;}
 function hasRecord(k){const d=db.daily&&db.daily[k];return !!(d&&d.supps&&Object.keys(d.supps).length);}
 function adhPct(k){const t=scheduleTotal(k);return t?Math.min(1,takenCount(k)/t):0;}
-function avgAdh(n){const z=today12();let s=0;for(let i=0;i<n;i++){const dd=addDays(z,-i);s+=adhPct(dkey(dd));}return s/n;}
+// EV8.2 (Q5, Q31): o dia de suplementos vale só com registro (dia sem registro não é falha; antes contava 0 no avgAdh)
+function suppDia(k){return hasRecord(k)&&scheduleTotal(k)?adhPct(k):null;}
+// adesão e completude de uma trilha nos últimos n dias (adesaoJanela, no calc); keys = dias em que a trilha pode ter registro
+function habJanela(fn,n,keys){return adesaoJanela(fn,todayInput(),n,primeiroRegistro(keys,fn));}
+const suppKeys=()=>Object.keys(db.daily||{}),trainKeys=()=>Object.keys((db.training&&db.training.log)||{}),dietKeys=()=>Object.keys((db.diet&&db.diet.log)||{});
+const cobTxt=r=>r.c+" de "+r.opp+(r.opp===1?" dia":" dias");
+function cobLinha(a,b,la,lb){return "Registro: "+cobTxt(a)+" ("+la+") · "+cobTxt(b)+" ("+lb+"). Adesão = média dos dias com registro; dia sem registro não conta como falha.";}
 function computeStreak(){
   const z=today12();let cur=0;
   for(let i=0;i<400;i++){const dd=addDays(z,-i);const ok=adhPct(dkey(dd))>=0.8;
@@ -4583,8 +4692,9 @@ function suppItemAdh(n){
     .sort((a,b)=>a.pct-b.pct);
 }
 function renderAdherence(){
-  const today=adhPct(dkey(new Date()));
-  $("#adhKpi").innerHTML=kpi3([Math.round(today*100)+"%","hoje"],[Math.round(avgAdh(7)*100)+"%","7 dias"],[Math.round(avgAdh(30)*100)+"%","30 dias"]);
+  const today=suppDia(todayInput()),a7=habJanela(suppDia,7,suppKeys()),a30=habJanela(suppDia,30,suppKeys());   // EV8.2
+  $("#adhKpi").innerHTML=kpi3([today!=null?Math.round(today*100)+"%":"—",today!=null?"hoje":"hoje · sem registro"],[a7.pct!=null?a7.pct+"%":"—","adesão · 7 d"],[a30.pct!=null?a30.pct+"%":"—","adesão · 30 d"]);
+  setText("adhCob",cobLinha(a7,a30,"7 d","30 d"));
   const st=computeStreak();$("#adhStreak").textContent=`sequência ${st.cur}d · recorde ${st.best}d`;
   // heatmap (grade 13 semanas compartilhada via buildHeat)
   buildHeat("#heat",k=>{const tot=scheduleTotal(k);if(!hasRecord(k)||!tot)return null;const p=takenCount(k)/tot;return p>=.85?HEAT.high:p>=.35?HEAT.mid:HEAT.low;},
@@ -6162,7 +6272,40 @@ function renderResumo(){
     [st.sleep!=null?fmtN(st.sleep,1)+" h":null,"sono · 7 dias"],
     [st.planned?st.trained+"/"+st.planned:null,"treinos · 7 dias"],
     [st.w!=null?fmtN(st.w,1):null,st.rate!=null?"kg · "+(st.rate>0?"+":"")+fmtN(st.rate,2)+"/sem":"peso (kg)"]);
-  renderStrip();renderAgenda();renderRitual();renderPersonal();renderResumoBp();
+  renderStrip();renderAgenda();renderRitual();renderPersonal();renderResumoBp();renderDestaques();
+}
+// ---------- DESTAQUES (EV8.4, Q41) ----------
+// Candidatos montados com as contas do calc (destaque*); a escolha dos três é o destaquesEscolhe.
+function destaquesCands(){
+  const t=todayInput(),z=today12(),ultimoDe=(keys,fn)=>{const ks=[...keys].filter(k=>k<=t).sort();for(let i=ks.length-1;i>=0;i--)if(fn(ks[i])!=null)return ks[i];return null;};
+  const ws=weightSeries(),lw=lastBioWeight(),wr=weightRate(ws.map(p=>({t:p.t,w:p.w})));
+  const peso=destaquePeso(wr,lw?lw.weight:null,((db.settings.goals||{}).weight)??null,lw?dkey(lw.date):null);
+  const tr=[["Suplementos",suppDia,suppKeys()],["Treino no plano",trainHit,trainKeys()],["Dieta",dietScore,dietKeys()]].map(([nome,fn,ks])=>{const ini=primeiroRegistro(ks,fn);
+    return {nome,d7:adesaoJanela(fn,t,7,ini),ant:adesaoJanela(fn,addDaysKey(t,-7),28,ini),ult:ultimoDe(ks,fn)};});
+  const p=protein28(),ultP=protUltimoComMeta(db.diet&&db.diet.log,db.settings.dietaProt,t);
+  const D=db.daily||{},noites=(de,ate)=>{const ks=Object.keys(D).filter(k=>k>=de&&k<=ate&&D[k]&&D[k].sleepH!=null);return ks.length?{n:ks.length,night:ks.reduce((s,k)=>s+D[k].sleepH,0)/ks.length}:null;};
+  const s7=noites(addDaysKey(t,-6),t),s14=noites(addDaysKey(t,-20),addDaysKey(t,-7)),ultS=ultimoDe(Object.keys(D),k=>D[k]&&D[k].sleepH!=null?1:null);
+  const sem=[];for(let i=0;i<7;i++){const d=dkey(addDays(z,-i)),e=trainEntry(d);sem.push({k:d,plano:plannedFor(d),tipo:e?e.type:null});}
+  const {trained,planned}=treinosNoPlano(sem),ultT=sem.filter(x=>!isRest(x.plano)&&x.tipo==="train").map(x=>x.k).sort().pop()||null;   // CX-169
+  return [peso,destaqueHabitos(tr),destaqueProt(p,ultP),destaqueSono(s7,s14,ultS),destaqueTreino(trained,planned,ultT)];
+}
+function renderDestaques(){
+  const card=$("#destCard"),el=$("#destBox");if(!card||!el)return;
+  const lst=destaquesEscolhe(destaquesCands(),db.settings.destaquesOff,db.settings.destaquesDisp,Date.now()),nome=Object.fromEntries(DESTAQUE_TIPOS);
+  card.style.display=lst.length?"":"none";if(!lst.length){el.innerHTML="";return;}
+  el.innerHTML=lst.map(d=>`<div class="dest" style="border-top:1px solid var(--line);padding:8px 0;display:flex;gap:10px;align-items:flex-start">
+    <div style="flex:1"><b style="font-weight:600">${esc(nome[d.tipo]||d.tipo)}</b><div style="font-size:var(--fs-3)">${esc(d.txt)}</div>
+    <div class="muted" style="font-size:var(--fs-1);margin-top:2px">Dados até ${d.data?fmtD(d.data+"T12:00:00").slice(0,5):"—"} · ${esc(d.fonte)} · ${esc(d.lim)}</div></div>
+    <button class="btn-ghost btn-sm" data-dest="${esc(d.id)}" style="min-height:44px">Dispensar</button></div>`).join("")+
+    `<div class="muted" style="font-size:var(--fs-1);margin-top:6px">Até três, os que mais fogem da meta ou mais mudaram. Dispensado volta em ${DESTAQUE_DISP_DIAS} dias ou quando o número muda de faixa. Escolha os tipos em Mais › Dados.</div>`;
+  el.querySelectorAll("[data-dest]").forEach(b=>b.onclick=()=>{const d=lst.find(x=>x.id===b.dataset.dest);if(!d)return;
+    const ant=db.settings.destaquesDisp[d.id];db.settings.destaquesDisp[d.id]={em:Date.now(),faixa:d.faixa};save();renderDestaques();
+    toast("Destaque dispensado",()=>{if(ant)db.settings.destaquesDisp[d.id]=ant;else delete db.settings.destaquesDisp[d.id];save();renderDestaques();});});
+}
+function renderDestOpts(){
+  const el=$("#destOpts");if(!el)return;const off=db.settings.destaquesOff||{};
+  el.innerHTML=DESTAQUE_TIPOS.map(([k,n])=>`<div style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="dst_${k}" data-dst="${k}" ${off[k]?"":"checked"} style="width:20px;height:20px"><label for="dst_${k}" style="margin:0">${n}</label></div>`).join("");
+  el.querySelectorAll("[data-dst]").forEach(x=>x.onchange=()=>{const k=x.dataset.dst;if(x.checked)delete db.settings.destaquesOff[k];else db.settings.destaquesOff[k]=true;save();refreshViews(["resumo"]);});
 }
 // L1 (v6.80): números da faixa de status do Resumo (o render só desenha).
 // → {prot, goal, sleep, trained, planned, w, rate}; null = sem dado.
@@ -7408,7 +7551,6 @@ function trainEntry(k){return (db.training.log||{})[k]||null;}
 function dietEntry(k){return (db.diet.log||{})[k]||null;}
 function trainHit(k){const e=trainEntry(k);if(!e)return null;const pl=plannedFor(k);return ((isRest(pl)&&e.type==="rest")||(!isRest(pl)&&e.type==="train"))?1:0;}
 function dietScore(k){const st=dietStatusEf(dietEntry(k));if(!st)return null;return (st==="on"||st==="refeed")?1:st==="partial"?0.5:0;}   // EV4.3: a daqui ou, sem ela, a do Dieta
-function windowScore(fn,days){let s=0,c=0;for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const v=fn(dkey(d));if(v!=null){s+=v;c++;}}return c?{pct:Math.round(s/c*100),c}:{pct:null,c:0};}
 function streakOf(has){let s=0;for(let i=0;i<400;i++){const d=new Date();d.setDate(d.getDate()-i);const k=dkey(d);if(has(k))s++;else if(i===0)continue;else break;}return s;}
 
 // ---------- PERSONAL (aulas do plano semanal) ----------
@@ -7539,7 +7681,8 @@ const diasSeg=n=>n===1?"1 dia seguido":n+" dias seguidos"; // F4.9: sequência s
 function thisWeekTrain(){let t=0,r=0;const dow=new Date().getDay();for(let i=0;i<=dow;i++){const d=new Date();d.setDate(d.getDate()-i);const e=trainEntry(dkey(d));if(e){if(e.type==="train")t++;else r++;}}return t+" · "+r;}
 function renderTrainScore(){
   if(!$("#trainScoreKpi"))return;
-  const s4=windowScore(trainHit,28),s12=windowScore(trainHit,84);
+  const s4=habJanela(trainHit,28,trainKeys()),s12=habJanela(trainHit,84,trainKeys());   // EV8.2
+  setText("trainCob",cobLinha(s4,s12,"4 sem","12 sem"));
   setText("trainStreak",diasSeg(streakOf(k=>!!trainEntry(k))));
   $("#trainScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","no plano · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","no plano · 12 sem"],[thisWeekTrain(),"treino · descanso (semana)","font-size:var(--fs-3)"]);
 }
@@ -7601,25 +7744,24 @@ function renderPulseHeat(){
   buildHeat("#pulseHeat",(k)=>{if(!pulseLogged(k))return null;return pulseColor(pulseCount(k));},(k)=>fmtD(k+"T12:00:00")+" · "+pulseCount(k)+"/"+mealsN()+" pulsos");}
 function renderDietScore(){
   if(!$("#dietScoreKpi"))return;
-  const s4=windowScore(dietScore,28),s12=windowScore(dietScore,84);
+  const s4=habJanela(dietScore,28,dietKeys()),s12=habJanela(dietScore,84,dietKeys());   // EV8.2
+  setText("dietCob",cobLinha(s4,s12,"4 sem","12 sem"));
   setText("dietStreak",diasSeg(streakOf(k=>dietaTemAnot(dietEntry(k)))));   // CX-25 (v7.20): o objeto vazio não conta
-  $("#dietScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","adesão · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","adesão · 12 sem"],[s4.c,"dias reg. · 4 sem"]);
+  $("#dietScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","adesão · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","adesão · 12 sem"],[s4.c+"/"+s4.opp,"dias com registro · 4 sem"]);
 }
 function renderDietHeat(){buildHeat("#dietHeat",(k)=>{const s=dietScore(k);if(s==null)return null;return s>=1?HEAT.high:s>=.5?HEAT.mid:HEAT.low;},(k)=>{const e=dietEntry(k),st=dietStatusEf(e);return fmtD(k+"T12:00:00")+(st?" · "+st+(e&&!e.status?" (do Dieta)":""):"");});}
 
 function renderAdhResult(){
   if(!$("#chAdhResult"))return;
-  const weeks=8,labels=[],adh=[],wt=[];const now=today12();
-  for(let w=weeks-1;w>=0;w--){const start=addDays(now,-w*7-6);
-    labels.push(fmtD(dkey(start)+"T12:00:00"));let s=0,c=0,ws=0,wc=0;
-    for(let i=0;i<7;i++){const d=addDays(start,+i);if(d>now)break;const k=dkey(d);
-      const th=trainHit(k),ds=dietScore(k);if(th!=null){s+=th;c++;}if(ds!=null){s+=ds;c++;}
-      const b=db.biometrics.find(x=>dkey(x.date)===k&&x.weight!=null);if(b){ws+=b.weight;wc++;}}
-    adh.push(c?Math.round(s/c*100):null);wt.push(wc?+(ws/wc).toFixed(1):null);}
+  // EV8.5 (CX-35): a conta é a adhSemanas do calc (a mesma do Painel); dia sem registro fica fora, não conta como falha
+  const t=todayInput(),dias=[];for(let i=55;i>=0;i--){const k=addDaysKey(t,-i);dias.push({k,treino:trainHit(k),dieta:dietScore(k)});}
+  const sem=adhSemanas(dias,db.biometrics.filter(x=>x.weight!=null).map(x=>({k:dkey(x.date),w:x.weight})),t,8);
+  const labels=sem.map(s=>fmtD(s.de+"T12:00:00")),adh=sem.map(s=>s.adh),wt=sem.map(s=>s.peso);
+  setText("adhResCob","Semanas de "+fmtD(sem[0].de+"T12:00:00").slice(0,5)+" a "+fmtD(sem[sem.length-1].ate+"T12:00:00").slice(0,5)+". Adesão = média das notas de treino no plano (1 ou 0) e dieta (No plano e Refeed 1, Parcial 0,5, Fora 0) nos dias com registro; dia sem registro fica fora. Registros válidos por semana: "+sem.map(s=>s.n).join(" · ")+". Associação, não causa.");
   mkChart("chAdhResult",{data:{labels,datasets:[
     {type:"bar",label:"Adesão %",data:adh,backgroundColor:"rgba(240,180,76,.5)",borderColor:PAL.amber,borderWidth:1,yAxisID:"y",order:2},
     {type:"line",label:"Peso (kg)",data:wt,borderColor:PAL.blue,backgroundColor:PAL.blue,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true,yAxisID:"y1",order:1}
-  ]},options:{...baseOpts,scales:{x:baseOpts.scales.x,
+  ]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{...((baseOpts.plugins||{}).tooltip||{}),callbacks:{afterBody:it=>{const s=sem[it[0].dataIndex];return s.n+" registros válidos em "+s.dias+(s.dias===1?" dia":" dias")+(s.nPeso?" · "+s.nPeso+(s.nPeso===1?" pesagem":" pesagens"):"");}}}},scales:{x:baseOpts.scales.x,
     y:{...baseOpts.scales.y,min:0,max:100,position:"left",title:axisTitle("adesão %")},
     y1:{position:"right",grid:{drawOnChartArea:false},ticks:{color:PAL.muted,font:{size:10,family:"IBM Plex Mono"}},title:axisTitle("kg")}}}});
 }
@@ -7944,12 +8086,13 @@ function exportCalc(){
         por_droga:[...new Set(db.glp1.map(i=>i.drug))].map(dn=>{const st=doseStreak(db.glp1.filter(i=>i.drug===dn),now);
           return {droga:dn,dose_atual_mg:st.mg,doses_seguidas_nesta_dose:st.n,desde:st.since,semanas:r2(st.weeks)};}),
         tolerancia_pendente:tp?{droga:tp.drug,dose_mg:tp.mg,dia:tp.day,de:tp.win,escalada:tp.escalation}:null};}),
-    habitos:expSafe(()=>{const rs=recordDaySet(),p=protein28(),w=(fn,n)=>windowScore(fn,n).pct,ptc=ptCfg();
+    habitos:expSafe(()=>{const rs=recordDaySet(),p=protein28(),ptc=ptCfg(),h=suppDia(t),a7=habJanela(suppDia,7,suppKeys()),a30=habJanela(suppDia,30,suppKeys()),t4=habJanela(trainHit,28,trainKeys()),t12=habJanela(trainHit,84,trainKeys()),d4=habJanela(dietScore,28,dietKeys()),d12=habJanela(dietScore,84,dietKeys());
       let d7=0;for(let i=0;i<7;i++)if(rs.has(dkey(addDays(today12(),-i))))d7++;
       return {registro:{dias_seguidos:streakOf(k=>rs.has(k)),dias_nos_ultimos_7:d7},
-        suplementos:{hoje_pct:Math.round(adhPct(t)*100),"7d_pct":Math.round(avgAdh(7)*100),"30d_pct":Math.round(avgAdh(30)*100),sequencia:computeStreak(),por_item_30d:suppItemAdh(30)},
-        treino:{no_plano_4sem_pct:w(trainHit,28),no_plano_12sem_pct:w(trainHit,84),dias_seguidos:streakOf(k=>!!trainEntry(k))},
-        dieta:{adesao_4sem_pct:w(dietScore,28),adesao_12sem_pct:w(dietScore,84),dias_registrados_4sem:windowScore(dietScore,28).c},
+        leitura_adesao:"EV8.2: adesão = média dos dias com registro (dia sem registro não conta como falha); completude = dias com registro sobre oportunidades (dias da janela desde o primeiro registro da trilha)",
+        suplementos:{hoje_pct:h==null?null:Math.round(h*100),"7d_pct":a7.pct,"30d_pct":a30.pct,completude_7d:{dias_com_registro:a7.c,oportunidades:a7.opp},completude_30d:{dias_com_registro:a30.c,oportunidades:a30.opp},sequencia:computeStreak(),por_item_30d:suppItemAdh(30)},
+        treino:{no_plano_4sem_pct:t4.pct,no_plano_12sem_pct:t12.pct,completude_4sem:{dias_com_registro:t4.c,oportunidades:t4.opp},completude_12sem:{dias_com_registro:t12.c,oportunidades:t12.opp},dias_seguidos:streakOf(k=>!!trainEntry(k))},
+        dieta:{adesao_4sem_pct:d4.pct,adesao_12sem_pct:d12.pct,dias_registrados_4sem:d4.c,completude_4sem:{dias_com_registro:d4.c,oportunidades:d4.opp},completude_12sem:{dias_com_registro:d12.c,oportunidades:d12.opp}},
         app_dieta_28d:(d=>({dias_com_registro:d.dias,dias_completos:d.completos,dias_com_calorias_conhecidas:d.kcalDias,media_kcal:d.kcal,media_proteina_g:d.p,media_carboidrato_g:d.c,media_gordura_g:d.l,leitura:"proteína: média dos dias marcados como completos no app Dieta; calorias, carboidrato e gordura: só os completos sem estimativa de proteína (dias_com_calorias_conhecidas)"}))(dietaKcal(db.diet.log,todayInput(),28)),
         proteina_4sem:{meta_g_dia:p.goal,meta_origem:"Dieta",media_g_dia:p.pc?Math.round(p.ps/p.pc):null,dias_com_registro:p.pc,dias_fechados:p.pc,dias_abertos:p.parcial,dias_so_manuais:p.manual,dias_na_meta_pct:p.comMeta?Math.round(p.hit/p.comMeta*100):null},
         personal:ptc.enabled?{aulas_por_semana:ptc.perWeek,saldo:ptBalance(),leitura:"positivo = aulas a repor; negativo = adiantadas"}:null};}),

@@ -1327,7 +1327,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.90</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.01</div>
 </section>
 
 </main>
@@ -2438,12 +2438,18 @@ const TRAIN_PATTERN_DEF=["A","B","C","plantão"];
 const TRAIN_PATTERN_OLD=["descanso","Regenerativo","A","B","descanso","Regenerativo","C","D"];
 function isPlantao(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().slice(0,5)==="plant";}
 // Âncora do ciclo novo: o último dia com treino A registrado (A é o dia depois do plantão); null se não houver.
-function lastLetterDay(log,letter){let best=null;for(const k in log||{}){const e=log[k];if(e&&e.type==="train"&&e.letter===letter&&(!best||k>best))best=k;}return best;}
+function lastLetterDay(log,letter){let best=null;for(const k in log||{}){const e=log[k];if(e&&e.type==="train"&&(e.letter===letter||(Array.isArray(e.letters)&&e.letters.includes(letter)))&&(!best||k>best))best=k;}return best;}
 
 // ---------- Treino vindo do Tracker (C2 do Tracker, v6.40) ----------
 // Sessões finalizadas do Tracker viram o registro de treino do dia em training.log, marcado src:"tracker" (sid = id da
 // sessão). Só mexe nos dias >= desde ("AAAA-MM-DD"). Registro feito à mão no Control nunca é sobrescrito; registro que
-// veio do Tracker acompanha a sessão (letra, personal) e sai se ela for excluída lá. Duas sessões no dia: vale a última.
+// veio do Tracker acompanha a sessão (letra, personal) e sai se ela for excluída lá.
+// EV7.1 (v8.00, CX-33): duas ou mais sessões no dia contam um dia treinado e ficam todas no registro: letters e sids na
+// ordem de início (letter/sid = a última, para a próxima ficha e as versões antigas; ts = o último fim; personal se alguma
+// foi). Dia com registro feito aqui: nada muda, e ch.conc[dia] traz o que o Tracker gravaria, para a conciliação explícita
+// (trkConcAplica); "manter o daqui" grava trkKeep = a assinatura das sessões e só volta a perguntar se elas mudarem.
+// CX-142 (v8.01): ch.proj[dia] = o registro do Tracker de TODO dia com sessão, para o app reconhecer na hora um registro
+// feito aqui depois da importação (trkConflita), sem esperar o Tracker mudar.
 // F4.4 (v6.45): faixa do ciclo no Hoje — uma linha por droga ativa, de hoje−past a hoje+fut.
 // rows: [{name, cad (dias), dd (dias até a próxima, <0 = atrasada), doseKeys:["AAAA-MM-DD",...], ...extras}].
 // Célula: "done" (dose no dia) · "due" (vence hoje) · "late" (atrasada, marcada em hoje) · "plan" (prevista) · null.
@@ -2458,21 +2464,40 @@ function cycleStrip(rows,today,past=7,fut=6){
     for(let g=0;x>0&&x<=fut&&g<60;g++){const i=past+Math.round(x);if(!cells[i])cells[i]="plan";if(!cad)break;x+=cad;}
     return Object.assign({},r,{cells,state:doneToday?"done":r.dd==null?null:r.dd<0?"late":r.dd===0?"due":"ok"});})};
 }
+const trkSig=v=>v?(Array.isArray(v.sids)?v.sids:[v.sid]).join("+"):"";
+// EV7.1: o registro daqui (e) pede escolha diante do registro do Tracker (v)? Não quando é o próprio do Tracker, quando
+// "manter" já foi escolhido para estas sessões, nem quando é treino com as mesmas letras (CX-142, v8.01: ex. marcar
+// "com personal" num dia importado tira a marca do Tracker, mas não é conflito)
+function trkConflita(e,v){return !!(e&&v&&e.src!=="tracker"&&e.trkKeep!==trkSig(v)&&!(e.type==="train"&&v.type==="train"&&trainLetras(e)===trainLetras(v)));}
 function trackerLogPatch(log,sessoes,desde){
-  const out=Object.assign({},log||{}),dia={},ch={add:[],upd:[],del:[],manual:[]};
+  const out=Object.assign({},log||{}),dia={},ch={add:[],upd:[],del:[],manual:[],conc:{},proj:{}};
   for(const s of Array.isArray(sessoes)?sessoes:[]){
     if(!s||!s.fim||typeof s.data!=="string"||!s.ficha||(desde&&s.data<desde))continue;
-    if(!dia[s.data]||s.inicio>dia[s.data].inicio)dia[s.data]=s;
+    (dia[s.data]=dia[s.data]||[]).push(s);
   }
   for(const k of Object.keys(out)){const e=out[k];if(e&&e.src==="tracker"&&(!desde||k>=desde)&&!dia[k]){delete out[k];ch.del.push(k);}}
+  const igual=(a,b)=>a.letter===b.letter&&!!a.personal===!!b.personal&&a.sid===b.sid&&a.ts===b.ts&&JSON.stringify(a.letters||null)===JSON.stringify(b.letters||null)&&JSON.stringify(a.sids||null)===JSON.stringify(b.sids||null);
   for(const k of Object.keys(dia).sort()){
-    const t=dia[k],e=out[k],v={type:"train",letter:String(t.ficha),ts:t.fim,personal:!!t.personal,src:"tracker",sid:t.id};
+    const ss=dia[k].slice().sort((a,b)=>(+a.inicio||0)-(+b.inicio||0)||String(a.id).localeCompare(String(b.id))),t=ss[ss.length-1],e=out[k];
+    const v={type:"train",letter:String(t.ficha),ts:Math.max(...ss.map(x=>+x.fim||0)),personal:ss.some(x=>!!x.personal),src:"tracker",sid:t.id};
+    if(ss.length>1){v.letters=ss.map(x=>String(x.ficha));v.sids=ss.map(x=>x.id);}
+    ch.proj[k]=v;
     if(!e){out[k]=v;ch.add.push(k);}
-    else if(e.src==="tracker"){if(e.letter!==v.letter||!!e.personal!==v.personal||e.sid!==v.sid||e.ts!==v.ts){out[k]=v;ch.upd.push(k);}}
-    else ch.manual.push(k);
+    else if(e.src==="tracker"){if(!igual(e,v)){out[k]=v;ch.upd.push(k);}}
+    else{ch.manual.push(k);if(trkConflita(e,v))ch.conc[k]=v;}
   }
   return Object.assign({log:out},ch);
 }
+// EV7.1 (CX-33): resolve a conciliação de um dia. "tracker" troca o registro daqui pelo do Tracker (v, de ch.conc);
+// "manter" fica com o daqui e grava trkKeep (não pergunta de novo enquanto as sessões forem as mesmas). Devolve o log novo.
+function trkConcAplica(log,k,v,acao){
+  const out=Object.assign({},log||{});if(!v)return out;
+  if(acao==="tracker")out[k]=Object.assign({},v);
+  else if(acao==="manter"&&out[k])out[k]=Object.assign({},out[k],{trkKeep:trkSig(v)});
+  return out;
+}
+// EV7.1: rótulo do treino registrado ("A", "A e B", "A, B e C")
+function trainLetras(e){const l=e&&Array.isArray(e.letters)&&e.letters.length>1?e.letters:[e&&e.letter||""];return l.length>1?l.slice(0,-1).join(", ")+" e "+l[l.length-1]:l[0];}
 // Dieta (v6.60, F4·I1 do Projeto_Dieta): a proteína registrada no app Dieta preenche diet.log[k].prot[R] (e o pulso
 // meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
 // Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
@@ -3147,6 +3172,22 @@ async function sbRefresh(){
 // ou remoção antiga na origem chegar ao histórico; a chave nova força uma releitura completa depois da atualização.
 const RECONC_DAYS=120;
 const TRK_SEEN_KEY="control_trk_seen2",TRK_DAYS=RECONC_DAYS;
+// EV7.1 (v8.00, CX-33): o registro do Tracker de cada dia com sessão ({dia: registro}, o proj do trackerLogPatch), para a
+// conciliação com o registro daqui. Desde a v8.01 (CX-142) guarda todos os dias, não só os já em conflito: um descanso ou
+// treino anotado aqui depois da importação pede a escolha na hora. Cache do aparelho (refeito a cada leitura do Tracker),
+// fora do db e da nuvem; só a escolha "manter" vai para o registro.
+const TRK_CONC_KEY="control_trk_conc";
+function trkConc(){try{const o=JSON.parse(localStorage.getItem(TRK_CONC_KEY)||"{}");return o&&typeof o==="object"?o:{};}catch(e){return {};}}
+function trkConcSet(o){try{if(Object.keys(o).length)localStorage.setItem(TRK_CONC_KEY,JSON.stringify(o));else localStorage.removeItem(TRK_CONC_KEY);}catch(e){}}
+// pendente só se o registro daqui continua lá, sem src do Tracker e sem a escolha "manter" para estas sessões
+function trkConcDe(k){const v=trkConc()[k];return trkConflita(trainEntry(k),v)?v:null;}
+// CX-143 (v8.01): o cartão de treino recolhe quando o dia tem registro, menos quando há escolha a fazer
+const treinoRecolhe=k=>!!trainEntry(k)&&!trkConcDe(k);
+function trkConcResolve(k,acao){
+  const v=trkConcDe(k);if(!v)return;const prev=JSON.parse(JSON.stringify(db.training.log));
+  db.training.log=trkConcAplica(db.training.log,k,v,acao);save();refreshTD();renderPending();
+  toast(acao==="tracker"?"Treino "+trainLetras(v)+" do Tracker em "+fmtD(k+"T12:00:00").slice(0,5)+" ✓":"Mantido o registro daqui",()=>{db.training.log=prev;save();refreshTD();renderPending();});
+}
 let _trkBusy=false;
 async function trkPull(force){
   const c=sbClient();if(!c||!_sbUser||_trkBusy)return;_trkBusy=true;
@@ -3158,11 +3199,12 @@ async function trkPull(force){
     if(error||!data||!Array.isArray(data.sessoes))return; // sem a lista (formato inesperado): não mexe em nada
     const pt=trackerLogPatch(db.training.log,data.sessoes,dkey(addDays(today12(),-TRK_DAYS)));
     try{localStorage.setItem(TRK_SEEN_KEY,ts);}catch(e){}
+    {const a=JSON.stringify(trkConc());trkConcSet(pt.proj);if(JSON.stringify(trkConc())!==a){refreshTD();renderPending();}}   // EV7.1
     const n=pt.add.length+pt.upd.length+pt.del.length;if(!n)return;
     const prev=JSON.parse(JSON.stringify(db.training.log));
     db.training.log=pt.log;save();refreshTD();
     const k=pt.add[pt.add.length-1];
-    toast(k&&n===1?"Tracker: treino "+pt.log[k].letter+" de "+fmtD(k+"T12:00:00")+" marcado ✓":"Tracker: "+n+(n===1?" dia de treino atualizado":" dias de treino atualizados"),()=>{db.training.log=prev;save();refreshTD();});
+    toast(k&&n===1?"Tracker: treino "+trainLetras(pt.log[k])+" de "+fmtD(k+"T12:00:00")+" marcado ✓":"Tracker: "+n+(n===1?" dia de treino atualizado":" dias de treino atualizados"),()=>{db.training.log=prev;save();refreshTD();});
   }catch(e){}finally{_trkBusy=false;}
 }
 // ---- DIETA (v6.60): a proteína registrada no app Dieta preenche a da refeição aqui (somente leitura da dieta_data) ----
@@ -3405,7 +3447,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.90";
+const APP_VERSION="8.01";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4146,7 +4188,7 @@ function setCollap(sel,on){const c=$(sel);if(c)c.classList.toggle("collap",!!on)
 function applyDiaryCollapse(){
   const dd=db.daily[diaDate]||{};
   setCollap("#cardSono",dd.sleepH!=null||dd.sleepQ!=null); // colapsa se preenchido
-  setCollap("#cardTreino",!!trainEntry(diaDate));          // colapsa se registrado
+  setCollap("#cardTreino",treinoRecolhe(diaDate));         // colapsa se registrado (CX-143: não com conciliação pendente)
   // Linha do dia (v5.40): fecha só com o dia completo — proteína em todas as N refeições e todos os suplementos obrigatórios.
   {const pr=dayProt(diaDate),tot=scheduleTotal(diaDate);setCollap("#cardLinha",mealKeys(diaDate).slice(0,mealsOn(diaDate)).every(R=>pr[R]!=null)&&takenCount(diaDate)>=tot);}
 }
@@ -6125,6 +6167,8 @@ function pendItems(){
   {const od=labDueList().filter(x=>x.dd<=0);if(od.length)out.push({col:od.some(x=>x.tier===1)?PAL.red:PAL.amber,t:"Exames · reteste",s:od.slice(0,4).map(x=>x.name).join(", ")+(od.length>4?" +"+(od.length-4):"")+" · vencido há "+(-od[0].dd)+"d",act:"labs"});}
   // U1 (v5.90): troca de regime vista no registro nos últimos 14 dias (a aba Mudanças mostra os 90).
   {const lim=addDaysKey(todayInput(),-14);regShifts().filter(e=>e.date>=lim).forEach(e=>out.push({col:PAL.blue,t:"Registrar como mudança?",s:regShiftTxt(e)+" · desde "+fmtD(e.date+"T12:00:00").slice(0,5),act:"reg",ev:e}));}
+  // EV7.1 (CX-33): dia com registro daqui e sessão no Tracker, à espera da escolha (a resolução fica no Diário daquele dia)
+  Object.keys(trkConc()).sort().forEach(k=>{const v=trkConcDe(k);if(v)out.push({col:PAL.amber,t:"Treino do Tracker × registro daqui",s:fmtD(k+"T12:00:00").slice(0,5)+" · Tracker: "+trainLetras(v)+" · aqui: "+(trainEntry(k).type==="rest"?"descanso":"treino "+trainLetras(trainEntry(k))),act:"trkc",k});});
   changeRetests().forEach(c=>out.push({col:c.late?PAL.red:PAL.amber,t:"Reteste · mudança #"+c.n,s:c.names+" · "+(c.late?"janela passou "+fmtD(c.to+"T12:00:00").slice(0,5):"coleta "+fmtD(c.from+"T12:00:00").slice(0,5)+"–"+fmtD(c.to+"T12:00:00").slice(0,5)),act:"chg",id:c.id}));
   return out;
 }
@@ -6157,6 +6201,8 @@ function renderPending(){
       else if(it.act==="labs")box.appendChild(btn("Abrir","btn-ghost",()=>goCard("bio","#labForm")));
       else if(it.act==="bp")box.appendChild(btn("Iniciar MRPA","btn-amber",()=>mrpaBegin(db.settings.mrpaProto)));
       else if(it.act==="cs")box.appendChild(btn("Resumo","btn-ghost",()=>{goView("consulta");$("#csDoc").value=it.doc;renderConsulta();}));
+      else if(it.act==="trkc")box.appendChild(btn("Abrir","btn-ghost",()=>{diaDate=it.k;if($("#v-diario").classList.contains("active"))renderDiaryAll();else goView("diario");
+        const c=$("#cardTreino");if(c){c.classList.remove("collap");c.scrollIntoView({block:"start"});window.scrollBy(0,-56);}}));   // CX-143: aberto, com as duas escolhas à vista
       else if(it.act==="chg")box.appendChild(btn("Feito","btn-ghost",()=>{const c=db.changes.find(x=>x.id===it.id);if(!c)return;c.reviewDone=true;save();renderPending();
         toast("Reteste marcado como feito",()=>{c.reviewDone=false;save();renderPending();});}));
       row.appendChild(box);
@@ -7370,8 +7416,8 @@ function renderPersonal(){
       toast((!e.personal?"Aula desmarcada":beforeStart(k)?"Aula marcada (antes do início — fora do saldo)":"Aula marcada ✓")+" · "+fmtD(k+"T12:00:00").slice(0,5),undo);});
 }
 
-function logTrain(letter,dateK){const k=dateK||diaDate||todayInput();const prev=db.training.log[k];db.training.log[k]={type:"train",letter,ts:Date.now(),personal:ptPending||!!(prev&&prev.personal)};ptPending=false;save();refreshTD();if(k===diaDate)setCollap("#cardTreino",true);toast("Treino "+letter+" registrado ✓");}
-function logRest(dateK){const k=dateK||diaDate||todayInput();db.training.log[k]={type:"rest",letter:null,ts:Date.now()};save();refreshTD();if(k===diaDate)setCollap("#cardTreino",true);toast("Descanso registrado ✓");}
+function logTrain(letter,dateK){const k=dateK||diaDate||todayInput();const prev=db.training.log[k];db.training.log[k]={type:"train",letter,ts:Date.now(),personal:ptPending||!!(prev&&prev.personal)};ptPending=false;save();refreshTD();if(k===diaDate)setCollap("#cardTreino",treinoRecolhe(k));toast("Treino "+letter+" registrado ✓");}
+function logRest(dateK){const k=dateK||diaDate||todayInput();db.training.log[k]={type:"rest",letter:null,ts:Date.now()};save();refreshTD();if(k===diaDate)setCollap("#cardTreino",treinoRecolhe(k));toast("Descanso registrado ✓");}
 function setDietStatus(v,dateK){const k=dateK||diaDate||todayInput();const e=db.diet.log[k]||{};e.status=v;db.diet.log[k]=e;save();refreshTD();toast("Dieta: "+({on:"no plano",partial:"parcial",off:"fora",refeed:"refeed"}[v]||v));}
 function refreshTD(){
   if(activeView()==="diario"){renderTrainingCard();renderLinha();}
@@ -7383,7 +7429,7 @@ function renderTrainingCard(){
   if(!$("#trainRing"))return;
   const date=diaDate||todayInput();const p=trainPattern();const len=p.length;
   const idx=mod(diffDays(date,trainAnchor()),len);const planned=plannedFor(date);
-  if($("#trainPlanLbl")){const eHdr=trainEntry(date);$("#trainPlanLbl").textContent=eHdr?("✓ "+(eHdr.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):(isRegen(eHdr.letter)?"regenerativo":eHdr.letter))):fmtD(date+"T12:00:00");}
+  if($("#trainPlanLbl")){const eHdr=trainEntry(date);$("#trainPlanLbl").textContent=eHdr?("✓ "+(eHdr.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):(isRegen(eHdr.letter)?"regenerativo":trainLetras(eHdr)))):fmtD(date+"T12:00:00");}
   const ring=$("#trainRing");ring.innerHTML="";
   const cycleStart=new Date(date+"T12:00:00");cycleStart.setDate(cycleStart.getDate()-idx);
   for(let i=0;i<len;i++){const d=addDays(cycleStart,+i);const k=dkey(d);const pl=plannedFor(k);
@@ -7393,13 +7439,16 @@ function renderTrainingCard(){
     seg.textContent=isPlantao(pl)?"Plant.":isRest(pl)?"Desc":isRegen(pl)?"Reg":((e&&e.type==="train"&&e.letter&&!isRegen(e.letter))?e.letter:pl);ring.appendChild(seg);}
   const e=trainEntry(date);
   let h='<div style="font-size:var(--fs-3)">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
-  if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":"treino "+esc(e.letter||"")+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker</span>':"");
+  if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":(Array.isArray(e.letters)&&e.letters.length>1?"treinos ":"treino ")+esc(trainLetras(e))+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker'+(Array.isArray(e.sids)&&e.sids.length>1?" ("+e.sids.length+" sessões, um dia treinado)":"")+'</span>':"");
   h+='</div>';
+  // EV7.1 (CX-33): registro feito aqui e sessão no Tracker no mesmo dia: a escolha é sua (nada é sobrescrito nem somado)
+  {const v=e&&trkConcDe(date);if(v)h+='<div class="note" style="margin-top:8px;border-left-color:var(--amber)">O Tracker tem '+(Array.isArray(v.letters)&&v.letters.length>1?"os treinos ":"o treino ")+esc(trainLetras(v))+' neste dia; o registro daqui é '+(e.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):"treino "+esc(trainLetras(e)))+'. Qual vale?<div class="row-actions" style="margin-top:8px"><button class="btn btn-sm" data-trkc="tracker">Usar o do Tracker</button><button class="btn btn-ghost btn-sm" data-trkc="manter">Manter o daqui</button></div></div>';}
   const nw=nextWorkout(date);const nf=nextFicha(date);
   if(nw)h+='<div class="muted" style="font-size:var(--fs-1);margin-top:4px">Próximo dia de treino: <b>'+(isRegen(nw.letter)?"Regenerativo":esc(nw.letter))+'</b> em '+fmtD(nw.date+"T12:00:00")+'</div>';
   if(nf&&(!nw||nf.date!==nw.date))h+='<div class="muted" style="font-size:var(--fs-1);margin-top:2px">Próxima ficha: <b>'+esc(nf.letter)+'</b> em '+fmtD(nf.date+"T12:00:00")+'</div>';
   if(isRest(planned))h+='<div class="note ok" style="margin-top:8px">Descanso é parte do plano — registrar descanso conta como acerto.</div>';
   $("#trainToday").innerHTML=h;
+  document.querySelectorAll("#trainToday [data-trkc]").forEach(b=>b.onclick=()=>trkConcResolve(date,b.dataset.trkc));   // EV7.1
   const act=$("#trainActions");act.innerHTML="";
   const letters=p.filter(x=>!isRest(x)&&!isRegen(x)).filter((v,i,a)=>a.indexOf(v)===i);
   const prim=document.createElement("button");prim.className="btn";

@@ -1271,7 +1271,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
           <button class="btn btn-ghost btn-sm" id="trShiftR" style="flex:1">Avançar ficha<svg class="ico r" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
         </div>
         <div id="trPreview" style="margin-top:12px"></div>
-        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use "Voltar ficha" / "Avançar ficha" até o "hoje" do preview bater com o treino real (o plantão no dia do plantão). Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito. Com o Tracker conectado (mesmo e-mail), o treino salvo lá marca o dia aqui sozinho.</template>
+        <template class="help-src" id="help15">Quando as fichas mudarem, edite a sequência e use "Voltar ficha" / "Avançar ficha" até o "hoje" do preview bater com o treino real (o plantão no dia do plantão). Ao registrar no Diário você ainda pode escolher outra ficha — o histórico guarda o que foi feito. Com o Tracker conectado (mesmo e-mail), o treino salvo lá marca o dia aqui sozinho. O plantão e os descansos ficam fixos no ciclo; a ficha do dia de treino é a seguinte à do último treino registrado, então um treino perdido não pula a ficha (ele vem no próximo dia de treino). O Tracker lê este ciclo para dizer se hoje é plantão ou descanso.</template>
       </div>
     </details>
     <details style="margin:8px 0"><summary>Personal</summary>
@@ -1328,7 +1328,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.20</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.30</div>
 </section>
 
 </main>
@@ -2458,6 +2458,25 @@ const TRAIN_PATTERN_OLD=["descanso","Regenerativo","A","B","descanso","Regenerat
 function isPlantao(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().slice(0,5)==="plant";}
 // Âncora do ciclo novo: o último dia com treino A registrado (A é o dia depois do plantão); null se não houver.
 function lastLetterDay(log,letter){let best=null;for(const k in log||{}){const e=log[k];if(e&&e.type==="train"&&(e.letter===letter||(Array.isArray(e.letters)&&e.letters.includes(letter)))&&(!best||k>best))best=k;}return best;}
+// EV7.3 (CX-23, Q17, v8.30): o que o ciclo prevê para o dia. A categoria (descanso, plantão, regenerativo, treino) é fixa
+// pela posição no ciclo (pattern + anchor); a letra do dia de treino ESPERA: é a seguinte à do último treino registrado antes
+// do dia (treino perdido não avança a ficha; decisão do Marcel em 16/12/2026). Dia depois de hoje supõe feitos os dias de
+// treino de hoje (ou do dia seguinte ao último treino) até a véspera. Sem treino registrado, vale a letra da posição.
+function fichaDoDia(pattern,anchor,log,dia,hoje){
+  const p=Array.isArray(pattern)&&pattern.length?pattern:TRAIN_PATTERN_DEF,n=p.length;
+  const dd=(a,b)=>Math.round((Date.parse(a+"T12:00:00Z")-Date.parse(b+"T12:00:00Z"))/864e5);
+  const mais1=k=>new Date(Date.parse(k+"T12:00:00Z")+864e5).toISOString().slice(0,10);
+  const at=k=>p[((dd(k,anchor)%n)+n)%n];
+  const fixo=x=>{const s=String(x||"").toLowerCase();return s.slice(0,4)==="desc"||s.slice(0,4)==="rege"||isPlantao(x);};
+  const raw=at(dia);if(fixo(raw))return raw;
+  const ordem=[];p.forEach(x=>{if(!fixo(x)&&!ordem.includes(x))ordem.push(x);});if(ordem.length<2)return raw;
+  let ult=null;for(const k in log||{}){const e=log[k];if(e&&e.type==="train"&&ordem.includes(e.letter)&&k<dia&&(!ult||k>ult))ult=k;}
+  if(!ult)return raw;
+  let i=ordem.indexOf(log[ult].letter)+1;
+  if(hoje&&dia>hoje){const ini=ult>=hoje?mais1(ult):hoje;for(let k=ini;k<dia;k=mais1(k))if(!fixo(at(k)))i++;}
+  return ordem[i%ordem.length];
+}
+
 
 // ---------- Treino vindo do Tracker (C2 do Tracker, v6.40) ----------
 // Sessões finalizadas do Tracker viram o registro de treino do dia em training.log, marcado src:"tracker" (sid = id da
@@ -3481,7 +3500,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.20";
+const APP_VERSION="8.30";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -7381,13 +7400,8 @@ function segLabel(x){return isPlantao(x)?"Plant.":isRest(x)?"Desc":isRegen(x)?"R
 function trainPattern(){return (db.training&&db.training.pattern&&db.training.pattern.length)?db.training.pattern:TRAIN_PATTERN_DEF;}
 function trainAnchor(){if(!db.training.anchor){db.training.anchor=todayInput();save();}return db.training.anchor;}
 function rawPlan(dateStr){const p=trainPattern();return p[mod(diffDays(dateStr,trainAnchor()),p.length)];}
-function fichaOrder(){const seen=[];trainPattern().forEach(x=>{if(!isRest(x)&&!isRegen(x)&&!seen.includes(x))seen.push(x);});return seen;}
-// slots de treino (A–D) em (fromStr, toStr] — descanso/regenerativo são fixos e não contam
-function countTrainSlots(fromStr,toStr){let c=0,d=new Date(fromStr+"T12:00:00");const end=new Date(toStr+"T12:00:00");while(d<end){d.setDate(d.getDate()+1);const raw=rawPlan(dkey(d));if(!isRest(raw)&&!isRegen(raw))c++;}return c;}
-// ficha dinâmica: continua a rotação A→B→C→D a partir do último treino REALMENTE registrado antes do dia
-function dynamicFicha(dateStr){const order=fichaOrder();if(order.length<2)return null;const logs=db.training.log||{};let bestK=null;for(const k in logs){const e=logs[k];if(e&&e.type==="train"&&order.includes(e.letter)&&k<dateStr&&(!bestK||k>bestK))bestK=k;}if(!bestK)return null;const cnt=countTrainSlots(bestK,dateStr);if(cnt<=0)return null;return order[mod(order.indexOf(logs[bestK].letter)+cnt,order.length)];}
-// planejado do dia: categoria (descanso/regen/treino) é fixa por posição; a letra A–D segue a rotação dinâmica
-function plannedFor(dateStr){const raw=rawPlan(dateStr);if(isRest(raw)||isRegen(raw))return raw;return dynamicFicha(dateStr)||raw;}
+// planejado do dia: categoria fixa por posição; a letra espera o treino perdido (fichaDoDia, no calc, EV7.3)
+function plannedFor(dateStr){return fichaDoDia(trainPattern(),trainAnchor(),db.training.log,dateStr,todayInput());}
 function nextWorkout(fromStr){const base=fromStr||todayInput();for(let i=1;i<=21;i++){const dt=new Date(base+"T12:00:00");dt.setDate(dt.getDate()+i);const k=dkey(dt);const pl=plannedFor(k);if(!isRest(pl))return {date:k,letter:pl};}return null;}
 function nextFicha(fromStr){const base=fromStr||todayInput();for(let i=1;i<=21;i++){const dt=new Date(base+"T12:00:00");dt.setDate(dt.getDate()+i);const k=dkey(dt);const pl=plannedFor(k);if(!isRest(pl)&&!isRegen(pl))return {date:k,letter:pl};}return null;}
 function trainEntry(k){return (db.training.log||{})[k]||null;}
@@ -7634,7 +7648,7 @@ function renderTrainCfg(){
 }
 function renderTrainPreview(){
   const el=$("#trPreview");if(!el)return;
-  let h='<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Próximos 7 dias — use "Voltar ficha" / "Avançar ficha" até "hoje" bater com o treino real:</div><div style="display:flex;gap:5px;flex-wrap:wrap">';
+  let h='<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Próximos 7 dias — use "Voltar ficha" / "Avançar ficha" até o plantão cair no dia certo; a ficha segue o último treino registrado:</div><div style="display:flex;gap:5px;flex-wrap:wrap">';
   for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const k=dkey(d);const pl=plannedFor(k);const t=i===0;
     h+='<div class="tseg '+(isRest(pl)?"rest":isRegen(pl)?"regen":"train")+(t?" today":"")+'" style="flex:0 0 auto;min-width:46px;font-size:var(--fs-2);padding:6px 4px">'+esc(segLabel(pl))+'<div style="font-size:var(--fs-1);font-weight:400;color:var(--muted);margin-top:2px">'+(t?"hoje":fmtD(k+"T12:00:00").slice(0,5))+'</div></div>';}
   h+='</div>';el.innerHTML=h;

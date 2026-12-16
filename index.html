@@ -224,6 +224,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
 .btn:active{transform:scale(.985)}
 .btn-ghost{background:var(--panel-2);color:var(--txt);border:1px solid var(--line)}
 .btn-sm{padding:9px 12px;font-size:var(--fs-3);width:auto;min-height:44px}
+a.atalho{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}   /* EV3.4: link para outro app com cara de botão */
 .btn-amber{background:var(--act);color:var(--on-act);font-weight:600;border-radius:var(--r-sm);padding:9px 12px}
 .site-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
 .site-btn{min-height:44px;background:var(--panel-2);border:1.5px solid var(--line);border-radius:var(--r-sm);padding:7px 9px;font-size:var(--fs-2);color:var(--txt);text-align:left;font-weight:500;transition:.12s;display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -1327,7 +1328,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.01</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.11</div>
 </section>
 
 </main>
@@ -1356,6 +1357,24 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
 // ---------------- datas ----------------
 const hubDia=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const hubDiaMais=(dia,n)=>{const [y,m,d]=dia.split("-").map(Number);return hubDia(new Date(y,m-1,d+n,12).getTime());};
+
+const hubDiaValido=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&hubDiaMais(d,0)===d;
+
+// ---------------- atalhos entre os apps (EV3.4, CX-34) ----------------
+// Endereço "#chave=valor&chave=valor" (valores com encodeURIComponent), lido por cada app ao abrir: Dieta #dia=&R=,
+// Tracker #sessao=, Painel #estoque=, Control #v=&dia= (a volta para a tela e a data de onde saiu). Mesma origem: os
+// caminhos são relativos. O retorno do link de acesso do Supabase (access_token…) nunca é tratado como atalho.
+const HUB_APPS={control:"../op/",tracker:"../trckz/",dieta:"../dt/",painel:"../pnl/"};
+function hubAtalhoLe(hash){
+  const h=String(hash||"").replace(/^#/,"");if(!h.includes("=")||/(^|&)(access_token|refresh_token|error|error_code|type)=/.test(h))return null;
+  const o={};for(const p of h.split("&")){const i=p.indexOf("=");if(i<1)continue;try{o[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1));}catch(e){}}
+  return Object.keys(o).length?o:null;
+}
+function hubAtalho(app,params){
+  const base=HUB_APPS[app];if(!base)return null;
+  const q=Object.keys(params||{}).filter(k=>params[k]!=null&&params[k]!=="").map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
+  return base+(q?"#"+q:"");
+}
 
 // ---------------- medidor de uso (EV1.2, Q3 e Q58) ----------------
 // Mede o tempo em primeiro plano com toque no último minuto, por dia e por contexto (tela). Fica só no aparelho
@@ -3447,7 +3466,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.01";
+const APP_VERSION="8.11";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4200,10 +4219,23 @@ $("#dayNext").onclick=()=>shiftDiaDate(1);
 $("#dayToday").onclick=()=>{diaDate=todayInput();renderDiaryAll();};
 
 // água
+// EV3.4 (v8.10, CX-34): atalhos para os outros apps com data e contexto (hubAtalho, bloco comum). Ao sair, o endereço daqui
+// guarda a tela e a data do Diário (#v=…&dia=…), para o voltar (ou reabrir) cair no mesmo ponto (atalhoVolta, no boot).
+function atalhoSai(){try{history.replaceState(null,"",location.pathname+"#"+["v="+encodeURIComponent(activeView()||"resumo"),"dia="+diaDate].join("&"));}catch(e){}}
+function atalhoA(app,params,txt,cls){return '<a class="btn btn-ghost btn-sm atalho'+(cls?" "+cls:"")+'" data-atalho href="'+esc(hubAtalho(app,params))+'">'+esc(txt)+'</a>';}
+function atalhoLiga(root){(root||document).querySelectorAll("a[data-atalho]").forEach(a=>{a.onclick=atalhoSai;});}
+let _diaAtalho=null;   // CX-145: o dia que o atalho trouxe de volta (initAll o mantém)
+function atalhoVolta(){
+  const p=hubAtalhoLe(location.hash);if(!p||(p.v==null&&p.dia==null))return;
+  history.replaceState(null,"",location.pathname+location.search);
+  if(p.dia!=null&&hubDiaValido(p.dia)&&p.dia<=todayInput()){diaDate=_diaAtalho=p.dia;$("#diaDate").value=diaDate;}
+  if(p.v&&VIEW_RENDER[p.v]&&p.v!==activeView())goView(p.v);else if(activeView()==="diario")renderDiaryAll();
+}
 function renderWater(){
   // CX-27 (v7.60): a partir do corte a água é registrada no Dieta; aqui só o total e a meta lidos de lá e o atalho
   const ag=aguaDoDia(db.daily,db.settings.dietaAgua,diaDate),tgt=aguaMetaEm(db.settings.dietaAgua,db.settings.waterTarget,diaDate,todayInput()),ml=ag.ml,doDieta=ag.fonte==="dieta";
   const wd=$("#waterDieta"),wc=$("#waterCtl");if(wd)wd.hidden=!doDieta;if(wc)wc.hidden=doDieta;
+  {const wb=$("#waterDietaBtn");if(wb){wb.href=hubAtalho("dieta",{dia:diaDate});wb.onclick=atalhoSai;}}   // EV3.4: o dia aberto aqui
   if(doDieta)setText("waterDietaTxt","Desde "+fmtD(db.settings.dietaAgua.desde+"T12:00:00")+" a água é registrada no app Dieta; aqui fica o total lido de lá.");
   const L=v=>(v/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" L";
   $("#waterVal").textContent=L(ml);$("#waterTgt").textContent="meta "+L(tgt);
@@ -4383,6 +4415,7 @@ function renderLinha(){
     row.innerHTML=`<div class="ln-time">${esc(r.time||"—")}</div><div class="ln-dot"><i></i></div><div class="ln-body"><div class="ln-title">${done?"✓ ":""}${esc(title)}${now&&!done?'<span class="supp-now">agora</span>':""}</div></div>`;
     const body=row.querySelector(".ln-body");
     if(r.meal)body.appendChild(mealCtl(r.meal,k,prot));
+    if(r.meal&&db.settings.mealSrc==="dieta")body.insertAdjacentHTML("beforeend",'<div class="row-actions" style="margin-top:6px">'+atalhoA("dieta",{dia:k,R:r.meal},"Ver no Dieta")+'</div>');   // EV3.4
     r.blocks.forEach((b,j)=>body.appendChild(blockCtl(b,supps,bst[j],!bst[j].complete&&i===openRow,k)));
     if(r.meal&&r.blocks.length&&!mealDone&&!blkDone&&p.prot!=null){
       const b=document.createElement("button");b.className="btn btn-sm ln-both";b.textContent="Marcar os dois";
@@ -4400,6 +4433,7 @@ function renderLinha(){
     if(future&&!done){const t=row.querySelector(".ln-title");t.setAttribute("role","button");t.tabIndex=0;t.setAttribute("aria-expanded",!!lnOpen[r.key]);
       if(!lnOpen[r.key])row.classList.add("fut");const tg=()=>{lnOpen[r.key]=!lnOpen[r.key];renderLinha();};t.onclick=tg;t.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tg();}};}
     el.appendChild(row);});
+  atalhoLiga(el);
   setText("linhaHint",fmtV(pd.total,0)+(goal.g?"/"+goal.g:"")+" g · supl. "+(tot?Math.round(dn/tot*100):0)+"%");
   // status do dia (opcional): o déficit de proteína já aparece sozinho
   const e=dietEntry(k)||{},sb=$("#dietStatus");
@@ -6072,6 +6106,7 @@ function renderProtocol(){
       const b=document.createElement("button");b.className="btn-ghost btn-sm";b.textContent="Atualizar";b.title="Leva o registrado para o cadastro da droga";
       b.onclick=()=>protoApply(r);box.appendChild(b);row.appendChild(box);
     }
+    row.insertAdjacentHTML("beforeend",'<div class="row-actions">'+atalhoA("painel",{estoque:r.name},"Ver estoque")+'</div>');atalhoLiga(row);   // EV3.4 (CX-34)
     el.appendChild(row);
   });
 }
@@ -7441,6 +7476,9 @@ function renderTrainingCard(){
   let h='<div style="font-size:var(--fs-3)">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
   if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":(Array.isArray(e.letters)&&e.letters.length>1?"treinos ":"treino ")+esc(trainLetras(e))+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker'+(Array.isArray(e.sids)&&e.sids.length>1?" ("+e.sids.length+" sessões, um dia treinado)":"")+'</span>':"");
   h+='</div>';
+  // EV3.4 (CX-34): cada sessão do dia abre no Tracker
+  if(e&&e.src==="tracker"){const ids=Array.isArray(e.sids)&&e.sids.length?e.sids:e.sid?[e.sid]:[],ls=Array.isArray(e.letters)&&e.letters.length===ids.length?e.letters:ids.map((x,i)=>i===ids.length-1?e.letter:"");
+    if(ids.length)h+='<div class="row-actions" style="margin-top:6px">'+ids.map((id,i)=>atalhoA("tracker",{sessao:id},ids.length>1?"Ver "+(ls[i]||"treino")+" no Tracker":"Ver no Tracker")).join("")+'</div>';}
   // EV7.1 (CX-33): registro feito aqui e sessão no Tracker no mesmo dia: a escolha é sua (nada é sobrescrito nem somado)
   {const v=e&&trkConcDe(date);if(v)h+='<div class="note" style="margin-top:8px;border-left-color:var(--amber)">O Tracker tem '+(Array.isArray(v.letters)&&v.letters.length>1?"os treinos ":"o treino ")+esc(trainLetras(v))+' neste dia; o registro daqui é '+(e.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):"treino "+esc(trainLetras(e)))+'. Qual vale?<div class="row-actions" style="margin-top:8px"><button class="btn btn-sm" data-trkc="tracker">Usar o do Tracker</button><button class="btn btn-ghost btn-sm" data-trkc="manter">Manter o daqui</button></div></div>';}
   const nw=nextWorkout(date);const nf=nextFicha(date);
@@ -7448,6 +7486,7 @@ function renderTrainingCard(){
   if(nf&&(!nw||nf.date!==nw.date))h+='<div class="muted" style="font-size:var(--fs-1);margin-top:2px">Próxima ficha: <b>'+esc(nf.letter)+'</b> em '+fmtD(nf.date+"T12:00:00")+'</div>';
   if(isRest(planned))h+='<div class="note ok" style="margin-top:8px">Descanso é parte do plano — registrar descanso conta como acerto.</div>';
   $("#trainToday").innerHTML=h;
+  atalhoLiga($("#trainToday"));   // EV3.4
   document.querySelectorAll("#trainToday [data-trkc]").forEach(b=>b.onclick=()=>trkConcResolve(date,b.dataset.trkc));   // EV7.1
   const act=$("#trainActions");act.innerHTML="";
   const letters=p.filter(x=>!isRest(x)&&!isRegen(x)).filter((v,i,a)=>a.indexOf(v)===i);
@@ -8032,7 +8071,9 @@ function updatePhaseChip(){const html=phaseChipHTML();if($("#phaseChip"))$("#pha
 // ---------- init ----------
 function initAll(){
   fillDrugSelect();buildSiteGrid();buildCheckScales();buildSleepScale();fillGlpSelect();
-  diaDate=todayInput();$("#diaDate").value=diaDate;
+  // CX-145 (v8.11): initAll roda também na adoção e na mescla da nuvem; o dia trazido pelo atalho (atalhoVolta) fica enquanto
+  // o Diário estiver nele; fora disso, como antes, volta para hoje
+  diaDate=_diaAtalho&&diaDate===_diaAtalho?diaDate:todayInput();$("#diaDate").value=diaDate;
   $("#inDate").value=nowLocalInput();$("#gDate").value=nowLocalInput();
   $("#bDate").value=todayInput();$("#lDate").value=todayInput();$("#cDate").value=todayInput();
   resetLabUnits();
@@ -8074,6 +8115,7 @@ function initAll(){
   setText("verFooter","Control · v"+APP_VERSION);
 }
 initAll();
+atalhoVolta();   // EV3.4: volta de um atalho para outro app (tela e data de onde saiu)
 
 // Sync engine — inicia após render para não bloquear a UI
 $("#hdrSub").onclick=()=>goView("data");

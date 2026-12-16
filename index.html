@@ -1327,7 +1327,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.71</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.81</div>
 </section>
 
 </main>
@@ -2474,14 +2474,19 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
   // EV4.1 (v7.70): pulseG pode ser um número ou uma função dia → gramas (o mínimo que valia em cada dia)
   const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pgDe=k=>{const v=typeof pulseG==="function"?pulseG(k):pulseG;return v>0?v:30;};
   const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
-  for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
-    if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
+  // EV4.2 (v7.80): estimativa de proteína do Dieta (ref "est") só conta se a refeição não tem alimento detalhado (os
+  // alimentos substituem) e, valendo, deixa as calorias do dia desconhecidas (regra do dtEfetivos do Dieta)
+  const val=Object.values(entries&&typeof entries==="object"?entries:{}).filter(e=>e&&!e.off&&typeof e.dia==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&&/^R[1-8]$/.test(e.R||"")&&!(desde&&e.dia<desde));
+  const det=new Set(val.filter(e=>e.ref!=="est").map(e=>e.dia+"|"+e.R));
+  for(const e of val){
+    const est=e.ref==="est";if(est&&det.has(e.dia+"|"+e.R))continue;
     (soma[e.dia]=soma[e.dia]||{})[e.R]=((soma[e.dia]||{})[e.R]||0)+(+e.p||0);
-    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;
+    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;if(est)t.desc=true;
   }
   // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
   for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
-  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:Math.round(t.kcal),p:r1(t.p),c:r1(t.c),l:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:t.desc?null:Math.round(t.kcal),p:r1(t.p),c:t.desc?null:r1(t.c),l:t.desc?null:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+    if(t.desc)v.kcalDesc=true;   // EV4.2: calorias (e carboidrato e gordura) desconhecidas
     const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
   for(const k of Object.keys(out)){
     const d=out[k],src=d&&d.protSrc;if(!src||(desde&&k<desde))continue;
@@ -2502,10 +2507,14 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
 }
 // I3 (v6.70): calorias do app Dieta nos n dias até `ate` — médias só dos dias que o usuário marcou como completos lá
 // (dia parcial subestima). Sem dia completo: médias null.
+// v7.81 (CX-139): completos = dias fechados no Dieta (contagem e média de proteína); kcalDias = os fechados sem estimativa de
+// proteína (kcalDesc), os únicos nas médias de calorias, carboidrato e gordura
 function dietaKcal(log,ate,n){
-  const o={dias:0,completos:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
-  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;for(const k in s)s[k]+=+v[k]||0;}
-  if(o.completos)for(const k in s)o[k]=k==="kcal"?Math.round(s[k]/o.completos):Math.round(s[k]/o.completos*10)/10;
+  const o={dias:0,completos:0,kcalDias:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
+  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;s.p+=+v.p||0;
+    if(v.kcalDesc)continue;o.kcalDias++;s.kcal+=+v.kcal||0;s.c+=+v.c||0;s.l+=+v.l||0;}
+  if(o.completos)o.p=Math.round(s.p/o.completos*10)/10;
+  if(o.kcalDias){o.kcal=Math.round(s.kcal/o.kcalDias);o.c=Math.round(s.c/o.kcalDias*10)/10;o.l=Math.round(s.l/o.kcalDias*10)/10;}
   return o;
 }
 
@@ -3385,7 +3394,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.71";
+const APP_VERSION="7.81";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4257,6 +4266,7 @@ function proteinGoal(k){const h=todayInput();return {g:dietaProtEm(db.settings.d
 function afterDiet(){save();renderLinha();refreshViews(["resumo","habitos","consulta"]);}
 // I3 (v6.70): o total do dia vindo do app Dieta (só leitura; o registro fica lá)
 function dietaDayTxt(k){const v=(dietEntry(k)||{}).dieta;if(!v)return "";
+  if(v.kcalDesc)return `<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Dieta: calorias desconhecidas (há estimativa de proteína) · ${v.completo?"dia completo":"registro parcial"}</div>`;   // EV4.2
   return `<div class="muted" style="font-size:var(--fs-1);margin-bottom:5px">Dieta: <span class="mono">${fmtN(v.kcal,0)} kcal · C ${fmtN(v.c,0)} g · G ${fmtN(v.l,0)} g</span> · ${v.completo?"dia completo":"registro parcial"}</div>`;}
 function linhaRows(k){
   const rows=[],ms=mealKeys(k);
@@ -4903,7 +4913,9 @@ function renderConsulta(){
       if(p)h+=`<div>PSA ${fmtV(p.last,2)} ng/mL${p.delta12!=null?" · Δ 12 meses "+(p.delta12>=0?"+":"")+fmtV(p.delta12,2):""}${p.vel!=null?" · "+fmtV(p.vel,2)+" ng/mL/ano":""}</div>`;}
     if(doc==="endo"){const bs=db.biometrics.filter(b=>b.weight!=null&&b.bf!=null).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,2).reverse();
       const dk=dietaKcal(db.diet.log,todayInput(),28);
-      if(dk.dias)h+=csSection("Alimentação · app Dieta, 28 dias",dk.completos?`<div>Média de ${fmtN(dk.kcal,0)} kcal/dia · proteína ${fmtN(dk.p,0)} g · carboidrato ${fmtN(dk.c,0)} g · gordura ${fmtN(dk.l,0)} g, ${dk.completos===1?"no único dia completo":"nos "+dk.completos+" dias completos"} (de ${dk.dias} com registro).</div>`
+      // CX-139 (v7.81): proteína pelos dias fechados; calorias, carboidrato e gordura só pelos fechados sem estimativa de proteína
+      if(dk.dias)h+=csSection("Alimentação · app Dieta, 28 dias",dk.completos?`<div>Proteína ${fmtN(dk.p,0)} g/dia, ${dk.completos===1?"no único dia completo":"nos "+dk.completos+" dias completos"} (de ${dk.dias} com registro)`+
+          (dk.kcalDias?` · ${fmtN(dk.kcal,0)} kcal/dia, carboidrato ${fmtN(dk.c,0)} g e gordura ${fmtN(dk.l,0)} g${dk.kcalDias<dk.completos?` em ${dk.kcalDias} ${dk.kcalDias===1?"dia":"dias"} com calorias conhecidas (os outros têm estimativa de proteína)`:""}`:" · calorias desconhecidas (estimativa de proteína)")+`.</div>`
         :`<div class="muted">${dk.dias===1?"1 dia":dk.dias+" dias"} com registro, nenhum marcado como completo no Dieta.</div>`);
       if(bs.length)h+=csSection("Composição (InBody)",`<table class="cs-tab"><thead><tr><th>Data</th><th>Peso</th><th>%GC</th><th>Magra</th><th>ECW/TBW</th></tr></thead><tbody>${bs.map(b=>`<tr><td>${fmtD(b.date)}</td><td class="num">${fmtN(b.weight,1)}</td><td class="num">${fmtN(b.bf,1)}</td><td class="num">${fmtN(b.weight*(1-b.bf/100),1)}</td><td class="num">${b.ecw!=null?fmtN(b.ecw,3):"—"}</td></tr>`).join("")}</tbody></table>`);}
   }
@@ -7804,7 +7816,7 @@ function exportCalc(){
         suplementos:{hoje_pct:Math.round(adhPct(t)*100),"7d_pct":Math.round(avgAdh(7)*100),"30d_pct":Math.round(avgAdh(30)*100),sequencia:computeStreak(),por_item_30d:suppItemAdh(30)},
         treino:{no_plano_4sem_pct:w(trainHit,28),no_plano_12sem_pct:w(trainHit,84),dias_seguidos:streakOf(k=>!!trainEntry(k))},
         dieta:{adesao_4sem_pct:w(dietScore,28),adesao_12sem_pct:w(dietScore,84),dias_registrados_4sem:windowScore(dietScore,28).c},
-        app_dieta_28d:(d=>({dias_com_registro:d.dias,dias_completos:d.completos,media_kcal:d.kcal,media_proteina_g:d.p,media_carboidrato_g:d.c,media_gordura_g:d.l,leitura:"médias só dos dias marcados como completos no app Dieta"}))(dietaKcal(db.diet.log,todayInput(),28)),
+        app_dieta_28d:(d=>({dias_com_registro:d.dias,dias_completos:d.completos,dias_com_calorias_conhecidas:d.kcalDias,media_kcal:d.kcal,media_proteina_g:d.p,media_carboidrato_g:d.c,media_gordura_g:d.l,leitura:"proteína: média dos dias marcados como completos no app Dieta; calorias, carboidrato e gordura: só os completos sem estimativa de proteína (dias_com_calorias_conhecidas)"}))(dietaKcal(db.diet.log,todayInput(),28)),
         proteina_4sem:{meta_g_dia:p.goal,meta_origem:"Dieta",media_g_dia:p.pc?Math.round(p.ps/p.pc):null,dias_com_registro:p.pc,dias_fechados:p.pc,dias_abertos:p.parcial,dias_so_manuais:p.manual,dias_na_meta_pct:p.comMeta?Math.round(p.hit/p.comMeta*100):null},
         personal:ptc.enabled?{aulas_por_semana:ptc.perWeek,saldo:ptBalance(),leitura:"positivo = aulas a repor; negativo = adiantadas"}:null};}),
     consultas:expSafe(()=>Object.keys(CONSULT_DOCS).map(doc=>{const c=lastConsult(doc);return {medico:CONSULT_DOCS[doc],ultima:c?c.date:null,proxima:c&&c.next||null};}))

@@ -1337,7 +1337,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.51</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.52</div>
 </section>
 
 </main>
@@ -2603,11 +2603,16 @@ function cycleStrip(rows,today,past=7,fut=6){
     for(let g=0;x>0&&x<=fut&&g<60;g++){const i=past+Math.round(x);if(!cells[i])cells[i]="plan";if(!cad)break;x+=cad;}
     return Object.assign({},r,{cells,state:doneToday?"done":r.dd==null?null:r.dd<0?"late":r.dd===0?"due":"ok"});})};
 }
-const trkSig=v=>v?(Array.isArray(v.sids)?v.sids:[v.sid]).join("+"):"";
+// CX-144 (v8.52): a assinatura de "manter o daqui" leva o resumo projetado (sessões, letras, personal, fim), não só os
+// identificadores: o Tracker corrige o personal ou a letra sem trocar o id, e isso volta a perguntar. Releitura igual = mesma
+// assinatura (silêncio). trkKeep antigo (só os ids, sem "|") continua valendo enquanto os ids forem os mesmos.
+const trkIds=v=>v?(Array.isArray(v.sids)?v.sids:[v.sid]).join("+"):"";
+const trkSig=v=>v?[trkIds(v),(Array.isArray(v.letters)?v.letters:[v.letter]).join("+"),v.personal?1:0,+v.ts||0].join("|"):"";
+const trkMantido=(e,v)=>!!e.trkKeep&&(e.trkKeep===trkSig(v)||(!String(e.trkKeep).includes("|")&&e.trkKeep===trkIds(v)));
 // EV7.1: o registro daqui (e) pede escolha diante do registro do Tracker (v)? Não quando é o próprio do Tracker, quando
 // "manter" já foi escolhido para estas sessões, nem quando é treino com as mesmas letras (CX-142, v8.01: ex. marcar
 // "com personal" num dia importado tira a marca do Tracker, mas não é conflito)
-function trkConflita(e,v){return !!(e&&v&&e.src!=="tracker"&&e.trkKeep!==trkSig(v)&&!(e.type==="train"&&v.type==="train"&&trainLetras(e)===trainLetras(v)));}
+function trkConflita(e,v){return !!(e&&v&&e.src!=="tracker"&&!trkMantido(e,v)&&!(e.type==="train"&&v.type==="train"&&trainLetras(e)===trainLetras(v)));}
 function trackerLogPatch(log,sessoes,desde){
   const out=Object.assign({},log||{}),dia={},ch={add:[],upd:[],del:[],manual:[],conc:{},proj:{}};
   for(const s of Array.isArray(sessoes)?sessoes:[]){
@@ -3601,7 +3606,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.51";
+const APP_VERSION="8.52";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4359,8 +4364,21 @@ $("#dayToday").onclick=()=>{diaDate=todayInput();renderDiaryAll();};
 // EV3.4 (v8.10, CX-34): atalhos para os outros apps com data e contexto (hubAtalho, bloco comum). Ao sair, o endereço daqui
 // guarda a tela e a data do Diário (#v=…&dia=…), para o voltar (ou reabrir) cair no mesmo ponto (atalhoVolta, no boot).
 function atalhoSai(){try{history.replaceState(null,"",location.pathname+"#"+["v="+encodeURIComponent(activeView()||"resumo"),"dia="+diaDate].join("&"));}catch(e){}}
-function atalhoA(app,params,txt,cls){return '<a class="btn btn-ghost btn-sm atalho'+(cls?" "+cls:"")+'" data-atalho href="'+esc(hubAtalho(app,params))+'">'+esc(txt)+'</a>';}
-function atalhoLiga(root){(root||document).querySelectorAll("a[data-atalho]").forEach(a=>{a.onclick=atalhoSai;});}
+function atalhoA(app,params,txt,cls){return '<a class="btn btn-ghost btn-sm atalho'+(cls?" "+cls:"")+'" data-atalho data-app="'+esc(app)+'" href="'+esc(hubAtalho(app,params))+'">'+esc(txt)+'</a>';}
+// CX-147 (v8.52): antes de sair, confere se o app de destino abre: cópia guardada neste aparelho (o shell que o service
+// worker dele grava em <pasta>/index.html, mesma origem) ou a rede respondendo em até 4 s. Sem nenhuma das duas, fica aqui,
+// na mesma tela e data (atalhoSai já as guardou no endereço), com um aviso; com cópia, abre normalmente, mesmo offline.
+const ATALHO_NOME={painel:"Painel",dieta:"Dieta",tracker:"Tracker"};
+async function atalhoAbre(href,app){
+  const alvo=new URL(href,location.href),shell=new URL("index.html",alvo.origin+alvo.pathname.replace(/[^/]*$/,""));
+  let copia=false;try{copia=!!(window.caches&&await caches.match(shell.href));}catch(e){}
+  let rede=false;
+  if(!copia){try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),4000);const r=await fetch(shell.href,{method:"HEAD",cache:"no-store",signal:ac.signal});clearTimeout(t);rede=!!(r&&r.ok);}catch(e){}}
+  if(copia||rede){location.href=alvo.href;return true;}
+  toast((ATALHO_NOME[app]||"O app")+" não abre agora: não há uma cópia dele neste aparelho e a internet não respondeu. Você continua aqui, na mesma tela e data; tente de novo com conexão.");
+  return false;
+}
+function atalhoLiga(root){(root||document).querySelectorAll("a[data-atalho]").forEach(a=>{a.onclick=ev=>{atalhoSai();if(ev&&ev.preventDefault)ev.preventDefault();atalhoAbre(a.getAttribute("href"),a.dataset.app);};});}
 let _diaAtalho=null;   // CX-145: o dia que o atalho trouxe de volta (initAll o mantém)
 function atalhoVolta(){
   const p=hubAtalhoLe(location.hash);if(!p||(p.v==null&&p.dia==null))return;

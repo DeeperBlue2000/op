@@ -1328,7 +1328,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.11</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.20</div>
 </section>
 
 </main>
@@ -2517,6 +2517,21 @@ function trkConcAplica(log,k,v,acao){
 }
 // EV7.1: rótulo do treino registrado ("A", "A e B", "A, B e C")
 function trainLetras(e){const l=e&&Array.isArray(e.letters)&&e.letters.length>1?e.letters:[e&&e.letter||""];return l.length>1?l.slice(0,-1).join(", ")+" e "+l[l.length-1]:l[0];}
+// EV7.2 (CX-33): sessões do Tracker de um dia, para "Editar no Tracker": as do registro (src "tracker") ou, com o
+// registro feito aqui, as que o Tracker tem nesse dia (proj = o registro dele na última leitura). [{id, letter}] na
+// ordem de início; [] sem sessão.
+function trkSessoesDia(e,proj){
+  const s=e&&e.src==="tracker"?e:proj;if(!s)return [];
+  const ids=Array.isArray(s.sids)&&s.sids.length?s.sids:s.sid?[s.sid]:[];
+  const ls=Array.isArray(s.letters)&&s.letters.length===ids.length?s.letters:ids.map((x,i)=>i===ids.length-1?s.letter:"");
+  return ids.map((id,i)=>({id:String(id),letter:String(ls[i]||"")}));
+}
+// EV7.2: treino anotado aqui sem sessão no Tracker → a letra para "Detalhar no Tracker" (abre o treino esquecido de lá
+// com a ficha e o dia). null quando não cabe: descanso, plantão, regenerativo, letra fora das fichas, ou o dia já tem sessão.
+function trkDetalhar(e,proj,letras){
+  if(!e||e.type!=="train"||e.src==="tracker"||trkSessoesDia(e,proj).length)return null;
+  const l=String(e.letter||"");return Array.isArray(letras)&&letras.includes(l)?l:null;
+}
 // Dieta (v6.60, F4·I1 do Projeto_Dieta): a proteína registrada no app Dieta preenche diet.log[k].prot[R] (e o pulso
 // meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
 // Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
@@ -3466,7 +3481,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.11";
+const APP_VERSION="8.20";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -7476,9 +7491,11 @@ function renderTrainingCard(){
   let h='<div style="font-size:var(--fs-3)">Previsto hoje: <b>'+(isPlantao(planned)?"Plantão":isRest(planned)?"Descanso":isRegen(planned)?"Regenerativo (leve)":"Treino "+esc(planned))+'</b>';
   if(e)h+=' · <span style="color:var(--green)">registrado: '+(e.type==="rest"?(isPlantao(planned)?"plantão ✓":"descanso ✓"):(isRegen(e.letter)?"regenerativo ✓":(Array.isArray(e.letters)&&e.letters.length>1?"treinos ":"treino ")+esc(trainLetras(e))+" ✓"))+(e.personal?" · com personal":"")+'</span>'+(e.src==="tracker"?' <span class="muted">· do Tracker'+(Array.isArray(e.sids)&&e.sids.length>1?" ("+e.sids.length+" sessões, um dia treinado)":"")+'</span>':"");
   h+='</div>';
-  // EV3.4 (CX-34): cada sessão do dia abre no Tracker
-  if(e&&e.src==="tracker"){const ids=Array.isArray(e.sids)&&e.sids.length?e.sids:e.sid?[e.sid]:[],ls=Array.isArray(e.letters)&&e.letters.length===ids.length?e.letters:ids.map((x,i)=>i===ids.length-1?e.letter:"");
-    if(ids.length)h+='<div class="row-actions" style="margin-top:6px">'+ids.map((id,i)=>atalhoA("tracker",{sessao:id},ids.length>1?"Ver "+(ls[i]||"treino")+" no Tracker":"Ver no Tracker")).join("")+'</div>';}
+  // EV3.4 (CX-34) e EV7.2 (CX-33): cada sessão do Tracker no dia abre lá para corrigir a data ou excluir, também com o
+  // registro feito aqui; treino anotado aqui sem sessão pode ser detalhado lá (treino esquecido, ficha e dia preenchidos)
+  if(e){const ss=trkSessoesDia(e,trkConc()[date]),dl=trkDetalhar(e,trkConc()[date],p.filter(x=>!isRest(x)&&!isRegen(x)));
+    if(ss.length)h+='<div class="row-actions" style="margin-top:6px">'+ss.map(x=>atalhoA("tracker",{sessao:x.id},ss.length>1?"Editar "+(x.letter||"treino")+" no Tracker":"Editar no Tracker")).join("")+'</div>';
+    else if(dl)h+='<div class="row-actions" style="margin-top:6px">'+atalhoA("tracker",{novo:date,ficha:dl},"Detalhar no Tracker")+'</div><div class="muted" style="font-size:var(--fs-1);margin-top:2px">Opcional: a presença já conta sem as séries.</div>';}
   // EV7.1 (CX-33): registro feito aqui e sessão no Tracker no mesmo dia: a escolha é sua (nada é sobrescrito nem somado)
   {const v=e&&trkConcDe(date);if(v)h+='<div class="note" style="margin-top:8px;border-left-color:var(--amber)">O Tracker tem '+(Array.isArray(v.letters)&&v.letters.length>1?"os treinos ":"o treino ")+esc(trainLetras(v))+' neste dia; o registro daqui é '+(e.type==="rest"?(isPlantao(planned)?"plantão":"descanso"):"treino "+esc(trainLetras(e)))+'. Qual vale?<div class="row-actions" style="margin-top:8px"><button class="btn btn-sm" data-trkc="tracker">Usar o do Tracker</button><button class="btn btn-ghost btn-sm" data-trkc="manter">Manter o daqui</button></div></div>';}
   const nw=nextWorkout(date);const nf=nextFicha(date);

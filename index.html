@@ -525,7 +525,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
   <div class="card">
     <h2>Fechar o dia <span class="hint" id="ritualStreak"></span></h2>
-    <p class="muted" id="ritualRegra" style="font-size:var(--fs-1);margin:-4px 0 10px">A sequência conta o dia com treino ou descanso registrado e a alimentação avaliada aqui (No plano, Parcial ou Fora) ou o dia fechado no Dieta.</p>
+    <p class="muted" id="ritualRegra" style="font-size:var(--fs-1);margin:-4px 0 10px">A sequência conta o dia com treino ou descanso registrado e a alimentação avaliada aqui (No plano, Parcial ou Fora), avaliada no Dieta (“Como foi o plano?”) ou com o dia fechado lá.</p>
     <div id="ritualBox"></div>
   </div>
   <div class="card collapsible collap" id="ptCard">
@@ -676,7 +676,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <h2 class="chead">Linha do dia <span class="hint" id="linhaHint"></span><span class="chev">▾</span></h2>
     <div id="protBox"></div>
     <div id="linhaList" style="margin-top:14px"></div>
-    <details style="margin-top:4px"><summary>Saiu do plano? (opcional)</summary><div id="dietStatus" style="display:flex;gap:6px;margin-top:8px"></div></details>
+    <details style="margin-top:4px"><summary>Saiu do plano? (opcional)</summary><div id="dietStatus" style="display:flex;gap:6px;margin-top:8px"></div></details><div class="muted" id="dietStatusDieta" hidden style="font-size:var(--fs-2);margin-top:4px"></div>
     <details style="margin-top:4px"><summary>Plano de refeições, proteína e regras</summary>
       <div id="mealPlanEditor" style="margin-top:9px"></div>
       <div id="ruleEditor"></div>
@@ -1327,7 +1327,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.81</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v7.90</div>
 </section>
 
 </main>
@@ -2042,10 +2042,16 @@ function protJulga(est,total,meta){
 // Dieta) — o objeto do dia vazio, que sobra quando a refeição importada some, não conta.
 function dietaTemAnot(dl){
   const d=dl&&typeof dl==="object"?dl:{};
-  return !!(d.status||(d.prot&&Object.keys(d.prot).length)||(d.meals&&Object.values(d.meals).some(Boolean))||(d.dieta&&+d.dieta.n>0));
+  return !!(dietStatusEf(d)||(d.prot&&Object.keys(d.prot).length)||(d.meals&&Object.values(d.meals).some(Boolean))||(d.dieta&&+d.dieta.n>0));
 }
-// O dia foi fechado na dieta: avaliado no Control (no plano/parcial/fora) ou marcado como completo no Dieta.
-function dietaDiaFechado(dl){const d=dl&&typeof dl==="object"?dl:{};return !!(d.status||(d.dieta&&+d.dieta.n>0&&d.dieta.completo));}
+// EV4.3 (CX-32, v7.90): avaliação do plano que vale no dia: a feita aqui (status) e, sem ela, a do app Dieta ("Como foi o
+// plano?", copiada em dietaAval pelo dietaLogPatch). Como na proteína, o registro manual daqui vence. null = sem avaliação.
+const DIET_AVAL=["on","partial","off","refeed"];
+function dietStatusEf(dl){const d=dl&&typeof dl==="object"?dl:{};return DIET_AVAL.includes(d.status)?d.status:DIET_AVAL.includes(d.dietaAval)?d.dietaAval:null;}
+// o dia só conta como avaliado pela resposta do Dieta (nada avaliado aqui nem dia completo lá): a sequência diz isso
+function dietaSoAvalDieta(dl){const d=dl&&typeof dl==="object"?dl:{};return !DIET_AVAL.includes(d.status)&&DIET_AVAL.includes(d.dietaAval)&&!(d.dieta&&+d.dieta.n>0&&d.dieta.completo);}
+// O dia foi fechado na dieta: avaliado (aqui ou no Dieta) ou marcado como completo no Dieta.
+function dietaDiaFechado(dl){const d=dl&&typeof dl==="object"?dl:{};return !!(dietStatusEf(d)||(d.dieta&&+d.dieta.n>0&&d.dieta.completo));}
 // CX-17 (v7.20): cronograma de suplementos vigente no dia k. versions = suppVersions [{date, base?, schedule}]: vale a
 // última com date <= k (a base vale desde sempre); dia antes de qualquer versão, a mais antiga; sem versões, o atual.
 function suppScheduleAt(versions,current,k){
@@ -2485,6 +2491,11 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
   }
   // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
   for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
+  // EV4.3 (v7.90): "Como foi o plano?" do Dieta (dias[dia].aval) em log[dia].dietaAval, mesmo sem refeição; sai quando some lá
+  for(const k of Object.keys(ds)){const c=ds[k],av=c&&!c.off&&DIET_AVAL.includes(c.aval)?c.aval:null;if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||(desde&&k<desde))continue;
+    const d=out[k];if(av){if(d&&d.dietaAval===av)continue;(out[k]=d||{}).dietaAval=av;ch.kcal.push(k);}}
+  for(const k of Object.keys(out)){const d=out[k];if(!d||d.dietaAval==null||(desde&&k<desde))continue;const c=ds[k];
+    if(!(c&&!c.off&&DIET_AVAL.includes(c.aval))){delete d.dietaAval;ch.kcal.push(k);}}
   for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:t.desc?null:Math.round(t.kcal),p:r1(t.p),c:t.desc?null:r1(t.c),l:t.desc?null:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
     if(t.desc)v.kcalDesc=true;   // EV4.2: calorias (e carboidrato e gordura) desconhecidas
     const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
@@ -3394,7 +3405,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="7.81";
+const APP_VERSION="7.90";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -4350,6 +4361,8 @@ function renderLinha(){
   setText("linhaHint",fmtV(pd.total,0)+(goal.g?"/"+goal.g:"")+" g · supl. "+(tot?Math.round(dn/tot*100):0)+"%");
   // status do dia (opcional): o déficit de proteína já aparece sozinho
   const e=dietEntry(k)||{},sb=$("#dietStatus");
+  {const nt=$("#dietStatusDieta");const AV={on:"no plano",partial:"parcial",off:"fora",refeed:"refeed"};   // EV4.3: as duas respostas lado a lado
+    if(nt){nt.hidden=!e.dietaAval;nt.textContent=e.dietaAval?"No Dieta: "+AV[e.dietaAval]+(e.status?" · vale a daqui":" · vale esta (sem avaliação aqui)"):"";}}
   if(sb){sb.innerHTML="";[["on","No plano","good"],["partial","Parcial","warn"],["off","Fora","bad"],["refeed","Refeed","good"]].forEach(o=>{const b=document.createElement("button");b.className="tribtn"+(e.status===o[0]?" on-"+o[2]:"");b.textContent=o[1];b.onclick=()=>setDietStatus(o[0],k);sb.appendChild(b);});}
 }
 // Plano de refeições (nome, horário, proteína padrão), meta em g/kg, limiar do pulso e regras de distância.
@@ -7284,7 +7297,7 @@ function nextFicha(fromStr){const base=fromStr||todayInput();for(let i=1;i<=21;i
 function trainEntry(k){return (db.training.log||{})[k]||null;}
 function dietEntry(k){return (db.diet.log||{})[k]||null;}
 function trainHit(k){const e=trainEntry(k);if(!e)return null;const pl=plannedFor(k);return ((isRest(pl)&&e.type==="rest")||(!isRest(pl)&&e.type==="train"))?1:0;}
-function dietScore(k){const e=dietEntry(k);if(!e||!e.status)return null;return (e.status==="on"||e.status==="refeed")?1:e.status==="partial"?0.5:0;}
+function dietScore(k){const st=dietStatusEf(dietEntry(k));if(!st)return null;return (st==="on"||st==="refeed")?1:st==="partial"?0.5:0;}   // EV4.3: a daqui ou, sem ela, a do Dieta
 function windowScore(fn,days){let s=0,c=0;for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const v=fn(dkey(d));if(v!=null){s+=v;c++;}}return c?{pct:Math.round(s/c*100),c}:{pct:null,c:0};}
 function streakOf(has){let s=0;for(let i=0;i<400;i++){const d=new Date();d.setDate(d.getDate()-i);const k=dkey(d);if(has(k))s++;else if(i===0)continue;else break;}return s;}
 
@@ -7473,7 +7486,7 @@ function renderDietScore(){
   setText("dietStreak",diasSeg(streakOf(k=>dietaTemAnot(dietEntry(k)))));   // CX-25 (v7.20): o objeto vazio não conta
   $("#dietScoreKpi").innerHTML=kpi3([s4.pct!=null?s4.pct+"%":"—","adesão · 4 sem"],[s12.pct!=null?s12.pct+"%":"—","adesão · 12 sem"],[s4.c,"dias reg. · 4 sem"]);
 }
-function renderDietHeat(){buildHeat("#dietHeat",(k)=>{const s=dietScore(k);if(s==null)return null;return s>=1?HEAT.high:s>=.5?HEAT.mid:HEAT.low;},(k)=>{const e=dietEntry(k);return fmtD(k+"T12:00:00")+(e&&e.status?" · "+e.status:"");});}
+function renderDietHeat(){buildHeat("#dietHeat",(k)=>{const s=dietScore(k);if(s==null)return null;return s>=1?HEAT.high:s>=.5?HEAT.mid:HEAT.low;},(k)=>{const e=dietEntry(k),st=dietStatusEf(e);return fmtD(k+"T12:00:00")+(st?" · "+st+(e&&!e.status?" (do Dieta)":""):"");});}
 
 function renderAdhResult(){
   if(!$("#chAdhResult"))return;
@@ -7503,9 +7516,11 @@ function renderRitual(){
   if(!isRest(pl)||te){const pt=ptToggleBtn(k);if(pt)r1.appendChild(pt);}
   box.appendChild(r1);
   const r2=document.createElement("div");r2.style.cssText="display:flex;gap:8px;margin-top:8px";
-  if(de&&de.status){const s=document.createElement("span");s.className="tribtn "+(de.status==="off"?"on-bad":de.status==="partial"?"on-warn":"on-good");s.style.flex="1";s.textContent="Dieta: "+({on:"no plano",partial:"parcial",off:"fora",refeed:"refeed"}[de.status]);r2.appendChild(s);}
+  const dst=dietStatusEf(de);   // EV4.3: a avaliação daqui ou, sem ela, a do Dieta (dito quando o dia conta só por ela)
+  if(dst){const s=document.createElement("span");s.className="tribtn "+(dst==="off"?"on-bad":dst==="partial"?"on-warn":"on-good");s.style.flex="1";s.textContent="Dieta: "+({on:"no plano",partial:"parcial",off:"fora",refeed:"refeed"}[dst])+(de&&!de.status?" (avaliação do Dieta)":"");r2.appendChild(s);}
   else{[["on","No plano"],["partial","Parcial"],["off","Fora"]].forEach(o=>{const b=document.createElement("button");b.className="tribtn";b.textContent=o[1];b.onclick=()=>setDietStatus(o[0],k);r2.appendChild(b);});}
   box.appendChild(r2);
+  if(dietaSoAvalDieta(de)){const n=document.createElement("div");n.className="muted";n.style.cssText="font-size:var(--fs-2);margin-top:6px";n.textContent="Hoje a dieta conta pela avaliação feita no Dieta (“Como foi o plano?”); o diário de lá ainda não está completo.";box.appendChild(n);}
 }
 function renderTrainCfg(){
   if(!$("#trPattern"))return;

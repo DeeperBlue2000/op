@@ -1343,7 +1343,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.61</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.63</div>
 </section>
 
 </main>
@@ -2186,6 +2186,16 @@ function suppScheduleAt(versions,current,k){
   if(!vs.length)return Array.isArray(current)?current:[];
   const ok=vs.filter(v=>v.base||v.date<=k);
   return (ok.length?ok[ok.length-1]:vs[0]).schedule;
+}
+// CX-203 (v8.62, decisão do Marcel em 17/12/2026): o peso do dia é a média das pesagens daquele dia (dia local =
+// date.slice(0,10)), nos quatro apps. Não depende da ordem dos registros nem do horário (o peso rápido grava 12:00).
+// As medições continuam todas guardadas. → {dia, date (o maior horário daquele dia), weight (média), n} ou null
+function pesoUltimoDia(bio){
+  const by={};(Array.isArray(bio)?bio:[]).forEach(b=>{const w=b&&b.weight!=null&&b.weight!==""?+b.weight:NaN;
+    if(!(w>0)||typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}/.test(b.date))return;const k=b.date.slice(0,10);(by[k]=by[k]||[]).push({w,date:b.date});});
+  const ks=Object.keys(by).sort();if(!ks.length)return null;const k=ks[ks.length-1],l=by[k];
+  // CX-204 (v8.63): soma em gramas inteiros: a média não muda com a ordem (a soma de decimais em ponto flutuante mudava)
+  return {dia:k,date:l.map(x=>x.date).sort()[l.length-1],weight:l.reduce((a,x)=>a+Math.round(x.w*1000),0)/l.length/1000,n:l.length};
 }
 // ids obrigatórios (não opcionais) de um cronograma
 function suppReqIds(schedule){const s=new Set();(Array.isArray(schedule)?schedule:[]).forEach(b=>(b&&b.items||[]).forEach(it=>{if(it&&!it.optional)s.add(it.id);}));return s;}
@@ -3643,7 +3653,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.61";
+const APP_VERSION="8.63";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -6214,7 +6224,8 @@ function editDonation(rec){goCard("bio","#donSave");startEdit("don",rec,r=>{
   $("#donMore").open=["place","hb","hct","sys","dia","hr","note"].some(k=>r[k]!=null&&r[k]!=="");});}
 
 // ---------- RESUMO / M11 ----------
-function lastBioWeight(){const b=db.biometrics.filter(x=>x.weight!=null).sort((a,b)=>new Date(b.date)-new Date(a.date));return b[0]||null;}
+// CX-203 (v8.62): o último peso é a média do último dia com pesagem (pesoUltimoDia, no calc), não o registro que veio primeiro
+function lastBioWeight(){return pesoUltimoDia(db.biometrics);}
 function weightSeries(){return db.biometrics.filter(x=>x.weight!=null).map(x=>({t:+new Date(x.date),date:x.date,w:x.weight})).sort((a,b)=>a.t-b.t);}
 // T6 (v5.30): conta desde a 1ª aplicação não-ancilar da fase atual (por nome); sem nenhuma, desde a 1ª de sempre.
 function cycleDay(){const all=db.injections.filter(i=>!(drugByName(i.drug)||{}).anc);const ph=all.filter(i=>i.phase&&i.phase===db.settings.currentPhase);

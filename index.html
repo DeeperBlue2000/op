@@ -1179,8 +1179,13 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
   </div>
   <div class="card no-print" id="temasCard">
     <h2>Temas para o médico <span class="hint" id="tmHint"></span></h2>
-    <p class="muted" style="margin-top:0;font-size:var(--fs-2)">O que os apps ou você apontaram para levar à consulta: anote quando levou e o que o médico respondeu. Os abertos da especialidade entram na página impressa.</p>
+    <p class="muted" style="margin-top:0;font-size:var(--fs-2)">O que os apps ou você apontaram para levar à consulta: anote quando levou e o que o médico respondeu. Marque "Levar na próxima consulta" nos que vai levar: só os marcados entram na página impressa e na pauta (sem nenhum marcado, entram todos os abertos da especialidade).</p>
     <div id="tmBox"></div>
+  </div>
+  <div class="card no-print" id="oriCard">
+    <h2>Orientações confirmadas pelo médico <span class="hint" id="oriHint"></span></h2>
+    <p class="muted" style="margin-top:0;font-size:var(--fs-2)">O que o médico confirmou na consulta, com quem faz e o prazo. Não são sugestões do app nem da pauta: entram pelo registro pós-consulta, abaixo.</p>
+    <div id="oriBox"></div>
   </div>
   <div class="card cs-page" id="csPage"></div>
   <div class="card no-print">
@@ -1198,6 +1203,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
       <div class="field"><label>Meta mín.</label><input id="pcLo" type="text" inputmode="decimal" class="num"></div>
       <div class="field"><label>Meta máx.</label><input id="pcHi" type="text" inputmode="decimal" class="num"></div>
     </div>
+    <div class="field"><label>Orientações confirmadas pelo médico</label><div id="pcOri"></div><button type="button" class="btn-ghost btn-sm" id="pcOriAdd" style="width:100%">+ Orientação</button></div>
     <div class="field"><label>Exames pedidos (um por linha)</label><textarea id="pcOrders" rows="2"></textarea></div>
     <div class="field"><label>Notas</label><textarea id="pcNotes" rows="2"></textarea></div>
     <button class="btn btn-ghost" id="pcSave">Salvar registro da consulta</button>
@@ -1337,7 +1343,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.52</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.61</div>
 </section>
 
 </main>
@@ -2902,6 +2908,37 @@ function temasDe(temas,esp){
   return {novos:L.filter(t=>!t.fechado&&!t.levado).sort(ord),levados:L.filter(t=>!t.fechado&&t.levado).sort(ord),
     fechados:L.filter(t=>t.fechado).sort((a,b)=>String(b.fechado).localeCompare(String(a.fechado)))};
 }
+// EV9.5 (v8.60, Q47): ciclo de consulta. Perguntas escolhidas = temas abertos da especialidade marcados "levar"; sem nenhum
+// marcado, valem todos os abertos (como antes). Orientações confirmadas pelo médico ficam no registro pós-consulta
+// (consults[].orient = [{id, texto, quem, prazo, feito}]), separadas dos temas e das sugestões geradas pelo app ou pela pauta.
+const ORIENT_QUEM={eu:"Eu",medico:"Médico",lab:"Laboratório",outro:"Outro"};
+function temasParaLevar(temas,esp){
+  const T=temasDe(temas,esp),abertos=T.novos.concat(T.levados),marc=abertos.filter(t=>t.levar===true);
+  return {escolhidos:marc.length?marc:abertos,outros:marc.length?abertos.filter(t=>t.levar!==true):[],nenhumaEscolha:!marc.length,abertos:abertos.length};
+}
+function orientNorm(o){
+  if(!o||typeof o!=="object")return null;const texto=String(o.texto||"").trim();if(!texto)return null;
+  // CX-198 (v8.61): data que existe no calendário (2026-02-30 e mês 13 viram null) e só as quatro chaves próprias de ORIENT_QUEM
+  const dk=v=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;const [y,m,d]=v.split("-").map(Number),t=new Date(Date.UTC(y,m-1,d));
+    return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?v:null;};
+  return {id:String(o.id||""),texto,quem:Object.prototype.hasOwnProperty.call(ORIENT_QUEM,o.quem)?o.quem:"outro",prazo:dk(o.prazo),feito:dk(o.feito)};
+}
+// pendentes (sem "feito") de todas as consultas ou de uma especialidade; atrasada = prazo antes de hoje; ordem: prazo, depois data
+function orientPendentes(consults,esp,hoje){
+  const out=[];
+  (Array.isArray(consults)?consults:[]).forEach(c=>{if(!c||(esp&&c.doc!==esp))return;
+    (Array.isArray(c.orient)?c.orient:[]).map(orientNorm).filter(Boolean).forEach(o=>{if(o.feito)return;
+      out.push({...o,consultaId:c.id,consultaData:c.date,doc:c.doc,atrasada:!!(o.prazo&&hoje&&o.prazo<hoje)});});});
+  return out.sort((a,b)=>(a.prazo||"9999").localeCompare(b.prazo||"9999")||String(a.consultaData).localeCompare(String(b.consultaData)));
+}
+// última consulta registrada da especialidade antes do dia `ate` (exclusive; sem `ate`, a última de todas), com as orientações
+// dela divididas em feitas e pendentes
+function consultaAnterior(consults,esp,ate){
+  const L=(Array.isArray(consults)?consults:[]).filter(c=>c&&c.doc===esp&&typeof c.date==="string"&&(!ate||c.date<ate)).sort((a,b)=>a.date.localeCompare(b.date));
+  const c=L[L.length-1];if(!c)return null;
+  const os=(Array.isArray(c.orient)?c.orient:[]).map(orientNorm).filter(Boolean);
+  return {id:c.id,date:c.date,next:c.next||null,orders:c.orders||[],feitas:os.filter(o=>o.feito),pendentes:os.filter(o=>!o.feito)};
+}
 // Já existe tema aberto com a mesma origem (evita guardar o mesmo sinal duas vezes)?
 const temaAberto=(temas,origem)=>(Array.isArray(temas)?temas:[]).some(t=>t&&!t.fechado&&t.origem===origem);
 
@@ -3606,7 +3643,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.52";
+const APP_VERSION="8.61";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -3923,6 +3960,8 @@ function temaAdd(esp,texto,origem){
 function temaUpd(id,patch){const t=db.temas.find(x=>x.id===id);if(!t)return;Object.assign(t,patch);save();renderTemas();renderConsulta();}
 function temaDel(id){const i=db.temas.findIndex(x=>x.id===id);if(i<0)return;const t=db.temas.splice(i,1)[0];save();renderTemas();renderConsulta();
   toast("Tema apagado",()=>{db.temas.splice(i,0,t);save();renderTemas();renderConsulta();});}
+// EV9.5 (v8.60): escolher o que levar na próxima consulta (tema.levar)
+const levarChk=t=>`<label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:var(--fs-2)"><input type="checkbox" data-tk="${t.id}"${t.levar?" checked":""} style="width:20px;height:20px"> Levar na próxima consulta</label>`;
 function renderTemas(){
   const el=$("#tmBox");if(!el)return;
   if(!tmEsp)tmEsp=($("#csDoc")&&$("#csDoc").value)||"cardio";
@@ -3933,13 +3972,14 @@ function renderTemas(){
   el.innerHTML=`<div class="grid2"><div class="field"><label>Especialidade</label><select id="tmEsp">${Object.keys(TEMA_ESP).map(k=>{const n=temasDe(db.temas,k);const a=n.novos.length+n.levados.length;return `<option value="${k}"${k===tmEsp?" selected":""}>${TEMA_ESP[k]}${a?" ("+a+")":""}</option>`;}).join("")}</select></div><div></div></div>
     <div class="field"><label>Novo tema</label><textarea id="tmTxt" rows="2" placeholder="Ex.: FC de repouso mais alta desde o GLP-1"></textarea></div>
     <button class="btn btn-ghost btn-sm" id="tmAdd" style="width:100%">Guardar tema</button>`+
-    (T.novos.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Para levar</h3>`+T.novos.map(t=>item(t,`<div class="grid2"><button class="btn-ghost btn-sm" data-tl="${t.id}">Levei hoje</button><button class="btn-ghost btn-sm" data-tf="${t.id}">Fechar</button></div>`)).join(""):"")+
-    (T.levados.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Levados, esperando resposta</h3>`+T.levados.map(t=>item(t,`<div class="field" style="margin-bottom:6px"><input type="text" data-tr="${t.id}" value="${esc(t.resposta||"")}" placeholder="O que o médico respondeu" aria-label="Resposta do médico"></div><button class="btn-ghost btn-sm" data-tf="${t.id}" style="width:100%">Fechar</button>`)).join(""):"")+
+    (T.novos.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Para levar</h3>`+T.novos.map(t=>item(t,levarChk(t)+`<div class="grid2"><button class="btn-ghost btn-sm" data-tl="${t.id}">Levei hoje</button><button class="btn-ghost btn-sm" data-tf="${t.id}">Fechar</button></div>`)).join(""):"")+
+    (T.levados.length?`<h3 style="font-size:var(--fs-3);margin:14px 0 0">Levados, esperando resposta</h3>`+T.levados.map(t=>item(t,levarChk(t)+`<div class="field" style="margin-bottom:6px"><input type="text" data-tr="${t.id}" value="${esc(t.resposta||"")}" placeholder="O que o médico respondeu" aria-label="Resposta do médico"></div><button class="btn-ghost btn-sm" data-tf="${t.id}" style="width:100%">Fechar</button>`)).join(""):"")+
     (!T.novos.length&&!T.levados.length?`<div class="muted" style="font-size:var(--fs-2);margin-top:10px">Nenhum tema aberto em ${TEMA_ESP[tmEsp]}.</div>`:"")+
     (T.fechados.length?`<details style="margin-top:10px"><summary>Fechados (${T.fechados.length})</summary>${T.fechados.map(t=>item(t,(t.resposta?`<div style="font-size:var(--fs-2);margin-bottom:6px">Resposta: ${esc(t.resposta)}</div>`:"")+`<div class="grid2"><button class="btn-ghost btn-sm" data-to="${t.id}">Reabrir</button><button class="btn-ghost btn-sm" data-td="${t.id}">Apagar</button></div>`)).join("")}</details>`:"");
   $("#tmEsp").onchange=e=>{tmEsp=e.target.value;renderTemas();};
   $("#tmAdd").onclick=()=>{const v=$("#tmTxt").value;temaAdd(tmEsp,v,"manual");};
-  el.querySelectorAll("[data-tl]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.tl,{levado:todayInput()}));
+  el.querySelectorAll("[data-tl]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.tl,{levado:todayInput(),levar:false}));   // levou: a escolha da próxima recomeça
+  el.querySelectorAll("[data-tk]").forEach(x=>x.onchange=()=>temaUpd(x.dataset.tk,{levar:x.checked}));
   el.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.tf,{fechado:todayInput()}));
   el.querySelectorAll("[data-to]").forEach(b=>b.onclick=()=>temaUpd(b.dataset.to,{fechado:null}));
   el.querySelectorAll("[data-td]").forEach(b=>b.onclick=()=>temaDel(b.dataset.td));
@@ -4025,7 +4065,7 @@ const VIEW_RENDER={
   habitos:()=>{renderAppAdherence();renderTrainHeat();renderTrainScore();renderDietHeat();renderDietScore();renderPulse();renderPulseHeat();renderAdherence();renderAdhResult();renderDiaryChart();},
   bio:()=>{renderMedidasCorpo();renderBioChart();renderBioList();renderBodyComp();renderGoals();renderWeightTrend();renderMoodChart();renderTrack();renderLabCatalog();renderLabTable();renderLabStatus();renderLabTrend();renderDerived();renderIron();renderSymptomHormone();renderPressure();renderMrpa();renderNightHr();renderCVDashboard();},
   fotos:()=>renderFotos(),
-  consulta:()=>{renderConsulta();renderTemas();},
+  consulta:()=>{renderConsulta();renderTemas();renderOrient();},
   data:()=>{renderDrugEditor();renderGlpDrugEditor();renderRefEditor();renderSnapList();renderStorageState();renderAuthState();renderTrainCfg();renderExportInfo();renderAvisos();renderDestOpts();}
 };
 // Render sob demanda (F3.6): só a tela visível é desenhada; as outras ficam "sujas" e renderizam ao abrir.
@@ -4378,7 +4418,9 @@ async function atalhoAbre(href,app){
   toast((ATALHO_NOME[app]||"O app")+" não abre agora: não há uma cópia dele neste aparelho e a internet não respondeu. Você continua aqui, na mesma tela e data; tente de novo com conexão.");
   return false;
 }
-function atalhoLiga(root){(root||document).querySelectorAll("a[data-atalho]").forEach(a=>{a.onclick=ev=>{atalhoSai();if(ev&&ev.preventDefault)ev.preventDefault();atalhoAbre(a.getAttribute("href"),a.dataset.app);};});}
+// CX-180 (v8.53): um só manipulador para todo atalho entre apps (os da lista e o "Registrar no Dieta" da água)
+function atalhoBotao(a){a.onclick=ev=>{atalhoSai();if(ev&&ev.preventDefault)ev.preventDefault();atalhoAbre(a.getAttribute("href"),a.dataset.app);};}
+function atalhoLiga(root){(root||document).querySelectorAll("a[data-atalho]").forEach(atalhoBotao);}
 let _diaAtalho=null;   // CX-145: o dia que o atalho trouxe de volta (initAll o mantém)
 function atalhoVolta(){
   const p=hubAtalhoLe(location.hash);if(!p||(p.v==null&&p.dia==null))return;
@@ -4390,7 +4432,7 @@ function renderWater(){
   // CX-27 (v7.60): a partir do corte a água é registrada no Dieta; aqui só o total e a meta lidos de lá e o atalho
   const ag=aguaDoDia(db.daily,db.settings.dietaAgua,diaDate),tgt=aguaMetaEm(db.settings.dietaAgua,db.settings.waterTarget,diaDate,todayInput()),ml=ag.ml,doDieta=ag.fonte==="dieta";
   const wd=$("#waterDieta"),wc=$("#waterCtl");if(wd)wd.hidden=!doDieta;if(wc)wc.hidden=doDieta;
-  {const wb=$("#waterDietaBtn");if(wb){wb.href=hubAtalho("dieta",{dia:diaDate});wb.onclick=atalhoSai;}}   // EV3.4: o dia aberto aqui
+  {const wb=$("#waterDietaBtn");if(wb){wb.href=hubAtalho("dieta",{dia:diaDate});wb.dataset.app="dieta";atalhoBotao(wb);}}   // EV3.4: o dia aberto aqui; CX-180: confere o destino como os outros atalhos
   if(doDieta)setText("waterDietaTxt","Desde "+fmtD(db.settings.dietaAgua.desde+"T12:00:00")+" a água é registrada no app Dieta; aqui fica o total lido de lá.");
   const L=v=>(v/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" L";
   $("#waterVal").textContent=L(ml);$("#waterTgt").textContent="meta "+L(tgt);
@@ -5135,7 +5177,7 @@ function renderConsulta(){
   let h=`<div class="cs-top"><b>Resumo para consulta · ${CONSULT_DOCS[doc]}</b><span>${fmtD(todayInput()+"T12:00:00")} · período ${d5(from)}–${d5(todayInput())}${lc?" · última consulta "+d5(lc.date):""}</span></div>`;
   // protocolo vigente (M10): as mesmas linhas do card e do texto copiado, mais o que saiu do ciclo nas últimas 4 semanas
   const pr=protoRows(true);
-  {const tm=temasDe(db.temas,doc),ab=tm.novos.concat(tm.levados);   // AU16 (v6.90)
+  {const ab=temasParaLevar(db.temas,doc).escolhidos;   // AU16 (v6.90); EV9.5: só os marcados para levar (sem marca, todos os abertos)
    if(ab.length)h+=csSection("Temas para conversar",'<ul>'+ab.map(t=>`<li>${esc(t.texto)}<span class="muted"> · anotado em ${d5(t.date)}${t.levado?" · levado em "+d5(t.levado)+(t.resposta?": "+esc(t.resposta):""):""}</span></li>`).join("")+'</ul>');}
   h+=csSection("Protocolo vigente · do registro (mg/semana dos últimos 28 dias)",pr.length?"<ul>"+pr.map(r=>`<li>${esc(protoLine(r))}</li>`).join("")+"</ul>":'<div class="muted">Sem aplicações nas últimas 4 semanas.</div>');
   if(doc==="cardio"){
@@ -5185,13 +5227,15 @@ function renderConsulta(){
   // retestes e pedidos
   const od=labDueList().filter(x=>x.dd<=0&&CS_MARKERS[doc].includes(x.k)),cr=changeRetests(),ords=lc&&lc.orders&&lc.orders.length?lc.orders:[];
   h+=csSection("Retestes e pedidos",(od.length||cr.length||ords.length)?"<ul>"+od.map(x=>`<li>${esc(x.name)}: reteste vencido há ${-x.dd} d</li>`).join("")+cr.map(c=>`<li>Mudança #${c.n}: ${esc(c.names)} (coleta ${d5(c.from)}–${d5(c.to)})</li>`).join("")+ords.map(o=>`<li>Pedido em ${d5(lc.date)}: ${esc(o)}</li>`).join("")+"</ul>":'<div class="muted">Nada pendente.</div>');
+  {const ant=consultaAnterior(db.consults,doc,todayInput());   // EV9.5: o que ficou da consulta anterior
+   if(ant&&(ant.feitas.length||ant.pendentes.length))h+=csSection("Desde a consulta de "+d5(ant.date),'<ul>'+ant.pendentes.map(o=>`<li>${esc(o.texto)}<span class="muted"> · ${ORIENT_QUEM[o.quem]}${o.prazo?" · prazo "+d5(o.prazo):""} · pendente</span></li>`).join("")+ant.feitas.map(o=>`<li>${esc(o.texto)}<span class="muted"> · feito em ${d5(o.feito)}</span></li>`).join("")+'</ul>');}
   const qs=String((db.settings.consultQ||{})[doc]||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
   h+=csSection("Perguntas",qs.length?"<ol>"+qs.map(q=>`<li>${esc(q)}</li>`).join("")+"</ol>":'<div class="muted">Escreva as perguntas acima (uma por linha).</div>');
   h+=`<div class="cs-foot">Gerado pelo Control · dados registrados pelo paciente; exames dos laudos. Ferramenta de leitura — as decisões são do médico.</div>`;
   $("#csPage").innerHTML=h;
   renderConsultList();
 }
-$("#csDoc").onchange=()=>{tmEsp=$("#csDoc").value;renderConsulta();renderTemas();};
+$("#csDoc").onchange=()=>{tmEsp=$("#csDoc").value;renderConsulta();renderTemas();renderOrient();};
 $("#csFrom").onchange=renderConsulta;
 $("#csQ").onchange=()=>{const doc=$("#csDoc").value;db.settings.consultQ=db.settings.consultQ||{};db.settings.consultQ[doc]=$("#csQ").value;save();renderConsulta();};
 $("#csPrint").onclick=()=>{renderConsulta();window.print();};
@@ -5200,25 +5244,54 @@ $("#pcSave").onclick=()=>{
   const date=$("#pcDate").value||todayInput(),doc=$("#pcDoc").value,changed=$("#pcChanged").value.trim(),risk=$("#pcRisk").value,mk=$("#pcMk").value;
   const pn=x=>{const p=parseLabInput(x);return p?p.v:null;},lo=pn($("#pcLo").value),hi=pn($("#pcHi").value);
   const orders=$("#pcOrders").value.split(/\n+/).map(x=>x.trim()).filter(Boolean),notes=$("#pcNotes").value.trim(),next=$("#pcNext").value||null;
-  if(!changed&&!risk&&!mk&&!orders.length&&!notes&&!next)return toast("Preencha algo da consulta");
+  const orient=pcOriLer();   // EV9.5: orientações confirmadas
+  if(!changed&&!risk&&!mk&&!orders.length&&!notes&&!next&&!orient.length)return toast("Preencha algo da consulta");
   const before={risk:db.settings.cvRisk,mk:mk?JSON.parse(JSON.stringify((db.labMarkers||[]).find(x=>x.id===mk)||null)):null};
-  const c={id:uid(),date,doc,changed,notes,orders,next,risk:risk||null,target:mk&&(lo!=null||hi!=null)?{k:mk,lo,hi}:null,changeId:null};
+  const c={id:uid(),date,doc,changed,notes,orders,next,risk:risk||null,target:mk&&(lo!=null||hi!=null)?{k:mk,lo,hi}:null,changeId:null,orient};
   if(changed){const kind=$("#pcKind").value,r=retestFor(kind,date);
     const ch={id:uid(),date,kind,what:changed,why:"consulta · "+CONSULT_DOCS[doc],markers:r?r.markers:[],goal:"",rev:r?{from:r.from,to:r.to}:null,reviewDone:false,phase:null};
     db.changes.push(ch);c.changeId=ch.id;}
   if(risk)db.settings.cvRisk=risk;
   if(c.target)setLabMarker(mk,{target:[lo,hi],src:CONSULT_DOCS[doc]});
   db.consults.push(c);save();
-  ["pcChanged","pcOrders","pcNotes","pcLo","pcHi","pcNext"].forEach(id=>$("#"+id).value="");$("#pcRisk").value="";$("#pcMk").value="";
+  ["pcChanged","pcOrders","pcNotes","pcLo","pcHi","pcNext"].forEach(id=>$("#"+id).value="");$("#pcRisk").value="";$("#pcMk").value="";$("#pcOri").innerHTML="";
   refreshViews(["consulta","resumo","bio","mudancas","charts"]);
   toast("Consulta registrada ✓",()=>{db.consults=db.consults.filter(x=>x.id!==c.id);if(c.changeId)db.changes=db.changes.filter(x=>x.id!==c.changeId);
     db.settings.cvRisk=before.risk;if(mk){db.labMarkers=(db.labMarkers||[]).filter(x=>x.id!==mk);if(before.mk)db.labMarkers.push(before.mk);}
     save();refreshViews(["consulta","resumo","bio","mudancas","charts"]);});
 };
+// ---------- ORIENTAÇÕES CONFIRMADAS (EV9.5, v8.60) ----------
+// Editor no registro pós-consulta: uma linha por orientação (texto, quem faz, prazo); só as com texto entram.
+function pcOriLinha(){const d=document.createElement("div");d.className="grid2";d.style.cssText="border-top:1px solid var(--line);padding-top:8px;margin-bottom:8px";
+  d.innerHTML=`<div class="field wide" style="margin-bottom:6px"><input type="text" class="pco-t" placeholder="Ex.: repetir lipidograma em 90 dias" aria-label="Orientação"></div>
+    <div class="field" style="margin-bottom:6px"><select class="pco-q" aria-label="Quem faz">${Object.keys(ORIENT_QUEM).map(k=>`<option value="${k}">${ORIENT_QUEM[k]}</option>`).join("")}</select></div>
+    <div class="field" style="margin-bottom:6px"><input type="date" class="pco-p" aria-label="Prazo"></div>
+    <button type="button" class="btn-ghost btn-sm pco-x" aria-label="Tirar esta orientação">Tirar</button>`;
+  d.querySelector(".pco-x").onclick=()=>d.remove();$("#pcOri").appendChild(d);d.querySelector(".pco-t").focus();}
+$("#pcOriAdd").onclick=pcOriLinha;
+function pcOriLer(){return [...document.querySelectorAll("#pcOri > div")].map(d=>orientNorm({id:uid(),texto:d.querySelector(".pco-t").value,quem:d.querySelector(".pco-q").value,prazo:d.querySelector(".pco-p").value||null})).filter(Boolean);}
+function oriFeito(cid,oid,v){const c=(db.consults||[]).find(x=>x.id===cid);if(!c||!Array.isArray(c.orient))return;const o=c.orient.find(x=>x.id===oid);if(!o)return;
+  const antes=o.feito||null;o.feito=v;save();renderOrient();renderConsulta();
+  if(v)toast("Orientação marcada como feita",()=>{o.feito=antes;save();renderOrient();renderConsulta();});}
+function renderOrient(){
+  const el=$("#oriBox");if(!el)return;const hoje=todayInput(),doc=($("#csDoc")&&$("#csDoc").value)||"endo",d5=k=>fmtD(k+"T12:00:00");
+  const pend=orientPendentes(db.consults,null,hoje),ant=consultaAnterior(db.consults,doc);
+  $("#oriHint").textContent=pend.length?pend.length+" pendente"+(pend.length>1?"s":""):"";
+  const linha=o=>`<div style="border-top:1px solid var(--line);padding:10px 0"><div style="font-size:var(--fs-3)">${esc(o.texto)}</div>
+    <div class="muted" style="font-size:var(--fs-1);margin:2px 0 6px">${CONSULT_DOCS[o.doc]||esc(o.doc||"")} · consulta de ${d5(o.consultaData)} · ${ORIENT_QUEM[o.quem]}${o.prazo?` · <span style="${o.atrasada?"color:var(--amber)":""}">prazo ${d5(o.prazo)}${o.atrasada?" (passou)":""}</span>`:""}</div>
+    <button class="btn-ghost btn-sm" data-of="${o.consultaId}|${o.id}" style="width:100%">Feito</button></div>`;
+  let h=pend.length?pend.map(linha).join(""):`<div class="muted" style="font-size:var(--fs-2)">Nenhuma orientação pendente.</div>`;
+  if(ant)h+=`<details style="margin-top:10px"${ant.feitas.length||ant.pendentes.length?" open":""}><summary>Última consulta de ${CONSULT_DOCS[doc]||esc(doc)}: ${d5(ant.date)}</summary>`+
+    `<div style="font-size:var(--fs-2);margin-top:6px">${ant.pendentes.length||ant.feitas.length?`${ant.pendentes.length} pendente(s) e ${ant.feitas.length} feita(s)`:"Sem orientações registradas nessa consulta."}${ant.next?" · próxima consulta "+d5(ant.next):""}</div>`+
+    (ant.feitas.length?`<ul class="plain" style="margin:6px 0 0">${ant.feitas.map(o=>`<li style="font-size:var(--fs-2)">${esc(o.texto)} <span class="muted">· feito em ${d5(o.feito)}</span> <button class="btn-ghost btn-sm" data-ou="${ant.id}|${o.id}">Desmarcar</button></li>`).join("")}</ul>`:"")+`</details>`;
+  el.innerHTML=h;
+  el.querySelectorAll("[data-of]").forEach(b=>b.onclick=()=>{const [c,o]=b.dataset.of.split("|");oriFeito(c,o,todayInput());});
+  el.querySelectorAll("[data-ou]").forEach(b=>b.onclick=()=>{const [c,o]=b.dataset.ou.split("|");oriFeito(c,o,null);});
+}
 function renderConsultList(){
   const el=$("#pcList");if(!el)return;const ls=(db.consults||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
   el.innerHTML=ls.length?'<div class="pend-h" style="margin-top:14px">Consultas registradas</div>'+ls.map(c=>`<div class="log-item"><div class="log-main"><div class="t">${fmtD(c.date+"T12:00:00")} · ${CONSULT_DOCS[c.doc]||esc(c.doc)}</div>`+
-    `<div class="s">${[c.changed?"mudou: "+esc(c.changed):"",c.risk?"risco CV "+CV_RISK_LBL[c.risk]:"",c.target?"meta "+esc(labName(c.target.k))+" "+rangeTxt([c.target.lo,c.target.hi]):"",c.orders&&c.orders.length?"pedidos: "+c.orders.map(esc).join(", "):"",c.next?"próxima "+fmtD(c.next+"T12:00:00"):"",c.notes?esc(c.notes):""].filter(Boolean).join(" · ")||"—"}</div></div></div>`).join(""):"";
+    `<div class="s">${[c.changed?"mudou: "+esc(c.changed):"",c.risk?"risco CV "+CV_RISK_LBL[c.risk]:"",c.target?"meta "+esc(labName(c.target.k))+" "+rangeTxt([c.target.lo,c.target.hi]):"",c.orders&&c.orders.length?"pedidos: "+c.orders.map(esc).join(", "):"",Array.isArray(c.orient)&&c.orient.length?c.orient.length+" orientaç"+(c.orient.length>1?"ões":"ão")+" ("+c.orient.filter(o=>o&&o.feito).length+" feita"+(c.orient.filter(o=>o&&o.feito).length===1?"":"s")+")":"",c.next?"próxima "+fmtD(c.next+"T12:00:00"):"",c.notes?esc(c.notes):""].filter(Boolean).join(" · ")||"—"}</div></div></div>`).join(""):"";
 }
 // ---------- PERÍODOS DE USO ----------
 function usagePeriods(){
@@ -7987,10 +8060,10 @@ const EXPORT_FIELDS={
   donations:"Doações e sangrias: {id, date, kind 'don'|'phl' (ausente = doação), vol mL (ausente = 450), place, triagem hb g/dL, hct %, sys, dia, hr; note}.",
   changes:"Mudanças: {id, date, kind (dicionario.tipos_mudanca), what, why, markers [chaves], goal, rev {from, to} janela do reteste, reviewDone, phase {name, type}|null, auto 'supp:…'|'phase'|'don:<id>' quando criada sozinha}.",
   mrpa:"Sessões de MRPA: {id, start, proto, days, per (leituras por período), discardFirst (1º dia fora da média), endedAt}.",
-  consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId}.",
+  consults:"Consultas: {id, date, doc 'endo'|'cardio'|'andro', changed, notes, orders [pedidos de exame], next (próxima), risk, target {k, lo, hi} meta definida, changeId, orient [orientações confirmadas pelo médico: {id, texto, quem 'eu'|'medico'|'lab'|'outro', prazo, feito (data ou null)}] (v8.60)}.",
   avaliacoes:"Medidas corporais (EV2, v7.50): {id, data 'AAAA-MM-DD', medidas {chave: cm}, metodo (fita_eu, fita_outro, profissional), obs, em}. Uma por data. Chaves: cintura, abdomen, quadril, peitoral, braco_rel_d/_e, braco_con_d/_e, coxa_d/_e, panturrilha_d/_e (grupo principal) e pescoco, ombros, antebraco_d/_e (complementares); _d e _e = lado direito e esquerdo. Separadas de biometrics: não mexem no peso nem no InBody.",
   photos:"Fotos na nuvem (FT1, v7.10): só o registro de cada foto de progresso e da folha do InBody; a imagem fica no aparelho e no armazenamento privado do Supabase (bucket 'fotos'), fora deste pacote (marque 'fotos' para incluir os arquivos). {id ('AAAA-MM-DD_angulo' ou 'inbody_<id da biometria>'), date, angle 'frente'|'costas'|'lateral'|'inbody', bio (id da biometria, na folha), path e thumb (caminho no bucket), hash, bytes, w, h, created (ms), del (ms da exclusão; o arquivo sai do bucket 30 dias depois), lixo [{path, thumb, em}] (versões trocadas, apagadas 30 dias depois)}",
-  temas:"Temas para o médico (v6.90):{id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data)}.",
+  temas:"Temas para o médico (v6.90):{id, esp 'cardio'|'andro'|'endo'|'sono'|'nutri'|'outro', texto, origem 'manual' ou 'sinal:<id>' (veio de um sinal do app), date (criado), levado (data em que foi levado à consulta), resposta (o que o médico disse), fechado (data), levar (true = escolhido para levar na próxima consulta, v8.60)}.",
   daily:"Diário por dia 'YYYY-MM-DD': {cardio {disp falta de ar 0–4 (0 nenhuma, 1 só em esforço forte, 2 ao subir escada ou andar rápido, 3 faz parar ao andar no plano, 4 em atividades leves ou em repouso), palp palpitação, edema inchaço nas pernas, tont tontura} (v6.90), water ml, waterEvents, sleepH horas, sleepQ 1–5, sleepBed e sleepWake 'HH:MM', sleepHr e sleepHrMin bpm, sleepHrv ms (RMSSD, relógio), sleepNap minutos de cochilo (10h–18h), sleepSpo2 e sleepSpo2Min % (SpO2 média e mínima da noite, sensor de pulso), sleepSpo2Low segundos abaixo de 90%, sleepSrc 'relogio' quando horas e horários vieram da importação do Samsung Health, supps {id do item do cronograma: true}}.",
   training:"Treino: pattern (sequência do ciclo; plantão e descanso = dia sem treino), anchor (dia do 1º elemento), log {dia: {type 'train'|'rest', letter (ficha ou 'Reg'), ts, personal (aula com o personal), src 'tracker' e sid (id da sessão) quando veio do Tracker}}.",
   diet:"Dieta: log {dia: {status 'on'|'partial'|'off'|'refeed', meals {R1…: pulso de proteína}, prot {R1…: gramas de proteína}, protSrc? {R1…: 'dieta' quando veio do app Dieta}, dieta? {kcal, p, c, l, n, completo}: total do dia lido do app Dieta (só leitura)}}.",
@@ -8029,6 +8102,7 @@ function exportCalc(){
     gerado_em:new Date().toISOString(),
     fase:expSafe(()=>{const pi=phaseInfo(db.settings.currentPhaseType);return {nome:db.settings.currentPhase||null,tipo:db.settings.currentPhaseType||null,tipo_nome:pi[1]||null,dia_do_ciclo:cycleDay()};}),
     pendencias:expSafe(()=>pendItems().map(p=>({item:p.t,detalhe:p.s}))),
+    orientacoes_pendentes:expSafe(()=>orientPendentes(db.consults,null,t).map(o=>({texto:o.texto,quem:o.quem,prazo:o.prazo,atrasada:o.atrasada,especialidade:o.doc,consulta:o.consultaData}))),   // EV9.5
     protocolo:expSafe(()=>({
       vigente:protoRows(true).map(r=>({droga:r.name,grupo:PROTO_GRP[r.grp],no_ciclo:!r.off,ultima_dose_mg:r.mg,ultima_aplicacao:r.last,
         aplicacoes_no_periodo:r.n,intervalo_medio_dias:r2(r.interval),mg_semana_28d:r2(r.weekly),nesta_dose_desde:r.since,em_uso_desde:r.start,

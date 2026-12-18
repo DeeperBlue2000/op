@@ -1343,7 +1343,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.63</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v8.64</div>
 </section>
 
 </main>
@@ -2933,6 +2933,12 @@ function orientNorm(o){
     return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?v:null;};
   return {id:String(o.id||""),texto,quem:Object.prototype.hasOwnProperty.call(ORIENT_QUEM,o.quem)?o.quem:"outro",prazo:dk(o.prazo),feito:dk(o.feito)};
 }
+// CX-199 (v8.64): contagem do histórico pelas orientações normalizadas (orientNorm), a mesma base de orientPendentes:
+// "feito" com data inexistente não conta como feita. → "" sem orientação válida; "1 orientação (0 feitas)"
+function orientResumoTxt(orient){
+  const l=(Array.isArray(orient)?orient:[]).map(orientNorm).filter(Boolean);if(!l.length)return "";
+  const f=l.filter(o=>o.feito).length;return l.length+" orientaç"+(l.length>1?"ões":"ão")+" ("+f+" feita"+(f===1?"":"s")+")";
+}
 // pendentes (sem "feito") de todas as consultas ou de uma especialidade; atrasada = prazo antes de hoje; ordem: prazo, depois data
 function orientPendentes(consults,esp,hoje){
   const out=[];
@@ -3653,7 +3659,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="8.63";
+const APP_VERSION="8.64";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -5301,7 +5307,7 @@ function renderOrient(){
 function renderConsultList(){
   const el=$("#pcList");if(!el)return;const ls=(db.consults||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
   el.innerHTML=ls.length?'<div class="pend-h" style="margin-top:14px">Consultas registradas</div>'+ls.map(c=>`<div class="log-item"><div class="log-main"><div class="t">${fmtD(c.date+"T12:00:00")} · ${CONSULT_DOCS[c.doc]||esc(c.doc)}</div>`+
-    `<div class="s">${[c.changed?"mudou: "+esc(c.changed):"",c.risk?"risco CV "+CV_RISK_LBL[c.risk]:"",c.target?"meta "+esc(labName(c.target.k))+" "+rangeTxt([c.target.lo,c.target.hi]):"",c.orders&&c.orders.length?"pedidos: "+c.orders.map(esc).join(", "):"",Array.isArray(c.orient)&&c.orient.length?c.orient.length+" orientaç"+(c.orient.length>1?"ões":"ão")+" ("+c.orient.filter(o=>o&&o.feito).length+" feita"+(c.orient.filter(o=>o&&o.feito).length===1?"":"s")+")":"",c.next?"próxima "+fmtD(c.next+"T12:00:00"):"",c.notes?esc(c.notes):""].filter(Boolean).join(" · ")||"—"}</div></div></div>`).join(""):"";
+    `<div class="s">${[c.changed?"mudou: "+esc(c.changed):"",c.risk?"risco CV "+CV_RISK_LBL[c.risk]:"",c.target?"meta "+esc(labName(c.target.k))+" "+rangeTxt([c.target.lo,c.target.hi]):"",c.orders&&c.orders.length?"pedidos: "+c.orders.map(esc).join(", "):"",orientResumoTxt(c.orient),c.next?"próxima "+fmtD(c.next+"T12:00:00"):"",c.notes?esc(c.notes):""].filter(Boolean).join(" · ")||"—"}</div></div></div>`).join(""):"";
 }
 // ---------- PERÍODOS DE USO ----------
 function usagePeriods(){

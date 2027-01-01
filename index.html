@@ -1395,7 +1395,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v9.12</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v9.13</div>
 </section>
 
 </main>
@@ -2071,6 +2071,11 @@ function weeklyDoseVec(inj,atMs,days){
   Object.keys(out).forEach(k=>out[k]=out[k]/(d/7));
   return out;
 }
+// Aplicações que definem o regime de dose: só drogas do cadastro que não são ancilares. A mesma regra na projeção do Hct do
+// Control (hctForecast) e do Painel (pnHct) (CX-301, v9.13; decisão M2 do Marcel, 01/01/2027).
+function dosesRegime(inj,drugs){
+  const ok=new Set((drugs||[]).filter(d=>d&&d.name&&!d.anc).map(d=>d.name));return (inj||[]).filter(i=>i&&ok.has(i.drug));
+}
 // Mesmo regime: cada droga dentro de ±tol (15%) da maior das duas doses (droga que entra ou sai muda o regime).
 function sameRegime(a,b,tol){
   const t=tol==null?0.15:tol,A=a||{},B=b||{};
@@ -2228,15 +2233,16 @@ function destaqueTreino(trained,planned,ultimo){
 }
 // EV8.5 (CX-35): adesão × resultado por semana. Uma conta só para o gráfico do Control e o cartão do Painel (CTL.adhSemanas).
 // dias = [{k, treino, dieta}]: nota do dia (0–1) ou null sem registro (não é falha, fica fora); pesos = [{k, w}] na ordem do
-// registro (vale o primeiro do dia, como antes). n semanas de 7 dias terminando em `ate`.
+// registro, um ou mais por dia: o peso do dia é a média deles (CX-203), em gramas inteiros (CX-204), e cada dia com peso
+// conta igual na semana (CX-300, v9.13; antes valia o primeiro registro do dia). n semanas de 7 dias terminando em `ate`.
 // → [{de, ate, adh (média dos registros válidos de treino e dieta, %) | null, n (registros válidos), dias (dias com algum), peso | null, nPeso}]
 function adhSemanas(dias,pesos,ate,n){
-  const D={},P={},out=[];(dias||[]).forEach(x=>{if(x&&x.k)D[x.k]=x;});(pesos||[]).forEach(p=>{if(p&&p.k&&p.w!=null&&isFinite(+p.w)&&!(p.k in P))P[p.k]=+p.w;});
+  const D={},P={},out=[];(dias||[]).forEach(x=>{if(x&&x.k)D[x.k]=x;});(pesos||[]).forEach(p=>{const g=p&&p.k&&p.w!=null?Math.round(+p.w*1000):0;if(g>0&&isFinite(g)){const o=P[p.k]=P[p.k]||{g:0,n:0};o.g+=g;o.n++;}});
   for(let w=n-1;w>=0;w--){const de=addDaysKey(ate,-w*7-6),fim=addDaysKey(ate,-w*7);let s=0,c=0,dc=0,ws=0,wc=0;
     for(let i=0;i<7;i++){const k=addDaysKey(de,i),x=D[k];let tem=false;
       if(x){if(x.treino!=null){s+=x.treino;c++;tem=true;}if(x.dieta!=null){s+=x.dieta;c++;tem=true;}}
-      if(tem)dc++;if(k in P){ws+=P[k];wc++;}}
-    out.push({de,ate:fim,adh:c?Math.round(s/c*100):null,n:c,dias:dc,peso:wc?Math.round(ws/wc*10)/10:null,nPeso:wc});}
+      if(tem)dc++;if(k in P){ws+=P[k].g/P[k].n;wc++;}}
+    out.push({de,ate:fim,adh:c?Math.round(s/c*100):null,n:c,dias:dc,peso:wc?Math.round(ws/wc/100)/10:null,nPeso:wc});}
   return out;
 }
 // primeiro dia (AAAA-MM-DD) entre `keys` com registro da trilha (val(k) != null), ou null
@@ -4062,7 +4068,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="9.12";
+const APP_VERSION="9.13";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -7962,7 +7968,7 @@ function trainBefore(dateISO){
 // D5 (v5.31): regressão só com as coletas do regime de dose atual (mg/semana de cada EAA nos 28 dias antes de cada
 // coleta — hctTrend, no bloco de cálculo). Dose mudou depois da última coleta → não projeta.
 function hctForecast(uln){
-  const eaa=db.injections.filter(i=>{const d=drugByName(i.drug);return d&&!d.anc;});
+  const eaa=dosesRegime(db.injections,db.drugs);
   const pts=db.labs.filter(l=>l.hct!=null).map(l=>{const t=+new Date(l.date);return {t,v:l.hct,vec:weeklyDoseVec(eaa,t)};}).sort((a,b)=>a.t-b.t);
   if(pts.length<2)return null;
   // S4 (v5.90): doações e sangrias cortam o trecho (hctTrend).

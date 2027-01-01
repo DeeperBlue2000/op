@@ -1395,7 +1395,7 @@ hr{border:none;border-top:1px solid var(--line);margin:14px 0}
     <hr>
     <button class="btn btn-ghost btn-sm" id="btnWipe" style="width:100%;color:var(--red)">Apagar tudo</button>
   </div>
-  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v9.03</div>
+  <div style="text-align:center;color:var(--muted);font-size:var(--fs-1);font-family:'IBM Plex Mono',monospace;margin:4px 0 8px" id="verFooter">Control · v9.05</div>
 </section>
 
 </main>
@@ -2460,12 +2460,28 @@ function pesosAntes(bio,dia,exceto){
   return (Array.isArray(bio)?bio:[]).map((b,i)=>({b,i})).filter(({b})=>b&&b.id!==exceto&&typeof b.date==="string"&&b.date.slice(0,10)<=dia&&b.weight!=null&&b.weight!==""&&+b.weight>=20&&+b.weight<=400)
     .sort((x,y)=>y.b.date.localeCompare(x.b.date)||y.i-x.i).map(({b})=>+b.weight);
 }
-function pesoUltimoDia(bio){
+function pesoUltimoDia(bio,primeiro){   // primeiro = o primeiro dia com pesagem, no lugar do último
   const by={};(Array.isArray(bio)?bio:[]).forEach(b=>{const w=b&&b.weight!=null&&b.weight!==""?+b.weight:NaN;
     if(!(w>0)||typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}/.test(b.date))return;const k=b.date.slice(0,10);(by[k]=by[k]||[]).push({w,date:b.date});});
-  const ks=Object.keys(by).sort();if(!ks.length)return null;const k=ks[ks.length-1],l=by[k];
+  const ks=Object.keys(by).sort();if(!ks.length)return null;const k=ks[primeiro?0:ks.length-1],l=by[k];
   // CX-204 (v8.63): soma em gramas inteiros: a média não muda com a ordem (a soma de decimais em ponto flutuante mudava)
   return {dia:k,date:l.map(x=>x.date).sort()[l.length-1],weight:l.reduce((a,x)=>a+Math.round(x.w*1000),0)/l.length/1000,n:l.length};
+}
+// CX-205 (v9.04): composição do último dia (ou do primeiro) que tem peso e %GC no mesmo registro. Cada registro dá a sua massa magra
+// e a sua gordura; com mais de um no dia, vale a média, somada em gramas inteiros, e o %GC sai dessas médias. Não depende da ordem.
+// → {dia, weight, bf, lean, fat, n} ou null
+function composicaoDia(bio,primeiro){
+  const ok=(Array.isArray(bio)?bio:[]).filter(b=>b&&+b.weight>0&&b.bf!=null&&b.bf!==""&&isFinite(+b.bf)&&typeof b.date==="string"&&/^\d{4}-\d{2}-\d{2}/.test(b.date));
+  const ks=ok.map(b=>b.date.slice(0,10)).sort();if(!ks.length)return null;const dia=ks[primeiro?0:ks.length-1],l=ok.filter(b=>b.date.slice(0,10)===dia);
+  if(l.length===1){const w=+l[0].weight,f=+l[0].bf;return {dia,weight:w,bf:f,lean:w*(1-f/100),fat:w*(f/100),n:1};}
+  const med=g=>l.reduce((a,b)=>a+Math.round(g(b)*1000),0)/l.length/1000,lean=med(b=>b.weight*(1-b.bf/100)),fat=med(b=>b.weight*(b.bf/100)),weight=lean+fat;
+  return {dia,weight,bf:fat/weight*100,lean,fat,n:l.length};
+}
+// CX-293 (v9.05): de onde parte a projeção da meta (goalImplication). Meta que envolve %GC parte da composição do dia, com peso e %GC
+// juntos; meta só de peso parte do peso do dia, mesmo que haja um InBody mais antigo. → {weight, bf} ou null
+function metaPartida(bio,vals){
+  const c=vals&&vals.bf!=null?composicaoDia(bio):null;if(c)return {weight:c.weight,bf:c.bf};
+  const w=pesoUltimoDia(bio);return w?{weight:w.weight,bf:null}:null;
 }
 // ids obrigatórios (não opcionais) de um cronograma
 function suppReqIds(schedule){const s=new Set();(Array.isArray(schedule)?schedule:[]).forEach(b=>(b&&b.items||[]).forEach(it=>{if(it&&!it.optional)s.add(it.id);}));return s;}
@@ -3458,10 +3474,11 @@ function mkChart(id,cfg){
   return ch;
 }
 // UX-025 (D8): todo gráfico tem nome, resumo (primeiro e último valor de cada série no trecho inteiro) e os mesmos dados em tabela logo
-// abaixo, para leitor de tela, teclado e toque. A tabela só é montada ao abrir. Séries internas (rótulo com "_") ficam fora.
+// abaixo, para leitor de tela, teclado e toque. A tabela só é montada ao abrir. Séries auxiliares (faixa de referência e meta, com interna:true) ficam fora;
+// CX-240: quem decide é a marca, não o rótulo, porque o nome de uma droga ou marcador pode começar com "_".
 const GRAF_NOME={chFreq:"Aplicações por droga",chConc:"Concentração estimada",chGlpLevel:"Nível estimado do GLP-1",chCorr:"Exames e carga",chGlpResult:"Resultado e tolerância do GLP-1",chAdhResult:"Adesão e peso por semana",chDiary:"Água e sono por dia",chBio:"Peso e percentual de gordura",chComp:"Composição corporal",chWtTrend:"Tendência do peso",chIron:"Ferro e hematócrito",chBP:"Pressão arterial e frequência cardíaca",chNightHr:"Sono no relógio",chTrend:"Tendência do exame",chMood:"Bem-estar",chSymHorm:"Sintomas e hormônios"};
 function grafTexto(id,ch,dates){
-  const cv=$("#"+id),ls=ch.data.labels||[],ds=ch.data.datasets.map(d=>({l:d.label||GRAF_NOME[id],d:d.data||[],q:d.q,lab:!!d.lab,todos:d.todos})).filter(x=>!String(x.l).startsWith("_")&&x.d.length);
+  const cv=$("#"+id),ls=ch.data.labels||[],ds=ch.data.datasets.filter(d=>!d.interna).map(d=>({l:d.label||GRAF_NOME[id],d:d.data||[],q:d.q,lab:!!d.lab,todos:d.todos})).filter(x=>x.d.length);
   // série de exame traz q (sinais "<" e ">" do laudo): mostra o sinal e todas as casas do valor; nas outras, duas casas abaixo de 10
   // CX-234: valor de exame sem arredondar nada: os algarismos do número guardado, em pt-BR e sem expoente
   const exato=v=>{const [m,e]=String(Math.abs(v)).split("e"),[a,b=""]=m.split("."),dg=a+b,p=a.length+Number(e||0);
@@ -4021,7 +4038,7 @@ const REF_LBL=Object.fromEntries(LAB_CAT.filter(m=>m[5]>0).map(m=>[m[0],m[1]]));
 // Categorias de risco CV (Diretriz Brasileira de Dislipidemias 2025) — chaves de LDL_TARGETS, no bloco de cálculo.
 const CV_RISK_LBL={baixo:"baixo",intermediario:"intermediário",alto:"alto",muitoAlto:"muito alto",extremo:"extremo"};
 const GLP1_SITES=["Abdômen D","Abdômen E","Coxa D","Coxa E","Braço D","Braço E","Flanco D","Flanco E","Dorsal D","Dorsal E"];
-const APP_VERSION="9.03";
+const APP_VERSION="9.05";
 // v6.20: cores padrão antigas → séries da identidade nova (aplicado uma vez por migrate, settings.palRev).
 const PAL_REV=1,PAL_OLD={"#f59e0b":"#4F8DEF","#fbbf24":"#D1740D","#60a5fa":"#00A78B","#a78bfa":"#C267BF","#34d399":"#AD8B00","#f472b6":"#E07BB0","#9aa0a8":"#A3ABB6","#6b7280":"#6B7480","#22d3ee":"#00A78B"};
 const DEFAULT_GLP1=[
@@ -5392,20 +5409,20 @@ function renderLabTrend(){
   // D6 (v5.31): a faixa acompanha a referência de cada exame (muda quando o laboratório muda a faixa).
   const refs=ex.map(l=>labRef(l,key)||[null,null]),hasLo=refs.some(r=>r[0]!=null),hasHi=refs.some(r=>r[1]!=null);const ds=[];
   if(hasLo&&hasHi){
-    ds.push({label:"_hi",data:refs.map(r=>r[1]),borderColor:"rgba(0,0,0,0)",pointRadius:0,fill:"+1",backgroundColor:"rgba(52,211,153,.10)",stepped:"middle"});
-    ds.push({label:"_lo",data:refs.map(r=>r[0]),borderColor:"rgba(0,0,0,0)",pointRadius:0,fill:false,stepped:"middle"});
-  }else if(hasHi){ds.push({label:"_hi",data:refs.map(r=>r[1]),borderColor:"rgba(248,113,113,.45)",borderDash:[5,5],pointRadius:0,fill:false,stepped:"middle"});}
-  else if(hasLo){ds.push({label:"_lo",data:refs.map(r=>r[0]),borderColor:"rgba(248,113,113,.45)",borderDash:[5,5],pointRadius:0,fill:false,stepped:"middle"});}
+    ds.push({interna:true,label:"_hi",data:refs.map(r=>r[1]),borderColor:"rgba(0,0,0,0)",pointRadius:0,fill:"+1",backgroundColor:"rgba(52,211,153,.10)",stepped:"middle"});
+    ds.push({interna:true,label:"_lo",data:refs.map(r=>r[0]),borderColor:"rgba(0,0,0,0)",pointRadius:0,fill:false,stepped:"middle"});
+  }else if(hasHi){ds.push({interna:true,label:"_hi",data:refs.map(r=>r[1]),borderColor:"rgba(248,113,113,.45)",borderDash:[5,5],pointRadius:0,fill:false,stepped:"middle"});}
+  else if(hasLo){ds.push({interna:true,label:"_lo",data:refs.map(r=>r[0]),borderColor:"rgba(248,113,113,.45)",borderDash:[5,5],pointRadius:0,fill:false,stepped:"middle"});}
   // M1: meta pessoal (ou da categoria de risco, LDL/ApoB) em linhas cinza tracejadas.
   const tg=(key==="ldl"||key==="apob")?[null,(lipidLevel(1,db.settings.cvRisk,key)||{}).target??null]:((labMeta(key)||{}).target||null);
-  if(tg)[[0,"_tlo"],[1,"_thi"]].forEach(([i,lb])=>{if(tg[i]!=null)ds.push({label:lb,data:vals.map(()=>tg[i]),borderColor:PAL.muted,borderDash:[3,3],borderWidth:1.2,pointRadius:0,fill:false});});
+  if(tg)[[0,"_tlo"],[1,"_thi"]].forEach(([i,lb])=>{if(tg[i]!=null)ds.push({interna:true,label:lb,data:vals.map(()=>tg[i]),borderColor:PAL.muted,borderDash:[3,3],borderWidth:1.2,pointRadius:0,fill:false});});
   const ptc=ex.map(l=>{const f=flag(key,+l[key],l);return f==="flag-hi"?PAL.red:f==="flag-ok"?PAL.green:f==="flag-tg"?PAL.amber:PAL.muted;});
   // D1: valor censurado vira seta (▲ ">" · ▼ "<") no lugar do ponto.
   const qs=ex.map(l=>labQ(l,key));
   ds.push({label:meta[1]+(meta[2]?" ("+meta[2]+")":""),data:vals,lab:true,q:qs,borderColor:hubCor("exame"),backgroundColor:hubCor("exame"),borderWidth:2,tension:.25,
     pointRadius:qs.map(q=>q?8:5),pointStyle:qs.map(q=>q?"triangle":"circle"),pointRotation:qs.map(q=>q==="<"?180:0),pointBackgroundColor:ptc,pointBorderColor:ptc});
   mkChart("chTrend",{panDates:ex.map(l=>l.date),type:"line",data:{labels,datasets:ds},
-    options:{...baseOpts,plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7,filter:it=>!it.text.startsWith("_")}}},
+    options:{...baseOpts,plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7,filter:(it,data)=>!data.datasets[it.datasetIndex].interna}}},
       scales:{x:baseOpts.scales.x,y:{...baseOpts.scales.y,beginAtZero:false}}}});
   const lr=ex[ex.length-1],pr=ex.length>1?ex[ex.length-2]:null,last=vals[vals.length-1],prev=pr?vals[vals.length-2]:null;
   let dh=`<span class="num" style="font-size:var(--fs-5);font-weight:600;color:var(--txt)">${fmtLab(lr,key)} <span style="font-size:var(--fs-2);color:var(--muted)">${meta[2]}</span></span> `;
@@ -6266,7 +6283,12 @@ const _folhaFora=new Set();
 const folhaSolta=l=>_folhaFora.has(l.id)||_folhaDesf.has(l.ver)||!!(l.bio&&!db.biometrics.some(b=>b.id===l.bio)&&!(db.photos||[]).some(m=>m.id===l.id));
 // CX-258: desfazer a EDIÇÃO de uma biometria volta à folha de antes. Cada foto escolhida tem uma versão (ver); a desfeita não sobe,
 // e a anterior (a deste aparelho e o registro da nuvem, guardados antes de trocar) volta como a mais nova, para vencer nos outros aparelhos.
+// CX-260: a anterior fica só na função do Desfazer (some com o aviso); entra em _folhaAntes ao desfazer e sai quando nada mais a usa.
 const _folhaDesf=new Set(),_folhaAntes=new Map();
+async function folhaAntesLimpa(){
+  for(const [v,a] of [..._folhaAntes]){if(_fotoBusy)return;   // o fim da sincronização chama de novo
+    const at=await phGet(a.id).catch(()=>({ver:v}));if(!_fotoBusy&&!a.usa&&(!at||at.ver!==v))_folhaAntes.delete(v);}
+}
 async function folhaVolta(l){
   const A=_folhaAntes.get(l.ver)||{local:null,meta:null},id=l.id,at=await phGet(id).catch(()=>null),minha=!at||at.ver===l.ver,t=Date.now();
   if(at&&!minha)return;   // já há outra foto mais nova no lugar
@@ -6298,9 +6320,11 @@ function saveBioSheet(rec){
   if(!bioSheet||!rec)return null;const p={ver:uid(),id:"inbody_"+rec.id,date:dkey(rec.date),angle:"inbody",dataUrl:bioSheet.dataUrl,w:bioSheet.w,h:bioSheet.h,created:Date.now(),bio:rec.id};
   bioSheet=null;setText("bSheetLbl","");
   const m0=(db.photos||[]).find(m=>m.id===p.id&&!m.del),meta=m0?JSON.parse(JSON.stringify(m0)):null;
-  const grava=phGet(p.id).catch(()=>null).then(a=>{_folhaAntes.set(p.ver,{local:a,meta});return _folhaDesf.has(p.ver)?null:phPut(p);});
+  let antes=null;const guarda=()=>{antes.usa=true;_folhaAntes.set(p.ver,antes);};
+  const grava=phGet(p.id).catch(()=>null).then(a=>{antes={id:p.id,local:a,meta,usa:false};if(_folhaDesf.has(p.ver)){guarda();return null;}return phPut(p);});
   grava.then(()=>{if(_folhaFora.has(p.id))return folhaDesfaz(rec.id);if(_folhaDesf.has(p.ver))return;const r=db.biometrics.find(x=>x.id===rec.id);if(r){r.sheet=true;save();refreshBioViews();}fotoSync();}).catch(()=>toast("Não foi possível salvar a foto da folha"));
-  return ()=>{_folhaDesf.add(p.ver);return grava.catch(()=>{}).then(()=>folhaVolta(p)).then(()=>{refreshBioViews();return fotoSync();}).catch(()=>{});};
+  return ()=>{_folhaDesf.add(p.ver);if(antes)guarda();
+    return grava.catch(()=>{}).then(()=>folhaVolta(p)).finally(()=>{antes.usa=false;}).then(()=>{refreshBioViews();return fotoSync();}).catch(()=>{}).then(folhaAntesLimpa);};
 }
 function openBioSheet(b){phGet("inbody_"+b.id).then(p=>{if(!p){const m=(db.photos||[]).find(x=>x.id==="inbody_"+b.id&&!x.del);if(m)fotoSync();
   return toast(m?"A folha está na nuvem e ainda não chegou a este aparelho · tente de novo em instantes":"A folha está só no aparelho em que foi tirada (ainda não foi para a nuvem)");}
@@ -7301,22 +7325,20 @@ function renderBodyComp(){
 function renderGoals(){
   const el=$("#goalProgress");if(!el)return;
   const g=(db.settings.goals)||{};
-  // Estado atual derivado do último registro de biometria
-  const wPts=db.biometrics.filter(x=>x.weight!=null).sort((a,b)=>new Date(a.date)-new Date(b.date));
-  const cPts=db.biometrics.filter(x=>x.weight!=null&&x.bf!=null).sort((a,b)=>new Date(a.date)-new Date(b.date));
-  const lastW=wPts[wPts.length-1]||null, firstW=wPts[0]||null;
-  const lastC=cPts[cPts.length-1]||null, firstC=cPts[0]||null;
+  // CX-205: peso do dia (média, CX-203) e composição do dia, na partida e agora; a ordem dos registros não muda a situação da meta
+  const lastW=lastBioWeight(), firstW=pesoUltimoDia(db.biometrics,true);
+  const lastC=composicaoDia(db.biometrics), firstC=composicaoDia(db.biometrics,true);
   const cur={
     weight: lastW?lastW.weight:null,
     bf:      lastC?lastC.bf:null,
-    lean:    lastC?lastC.weight*(1-lastC.bf/100):null,
-    fat:     lastC?lastC.weight*(lastC.bf/100):null
+    lean:    lastC?lastC.lean:null,
+    fat:     lastC?lastC.fat:null
   };
   const start={
     weight: firstW?firstW.weight:null,
     bf:      firstC?firstC.bf:null,
-    lean:    firstC?firstC.weight*(1-firstC.bf/100):null,
-    fat:     firstC?firstC.weight*(firstC.bf/100):null
+    lean:    firstC?firstC.lean:null,
+    fat:     firstC?firstC.fat:null
   };
   const defs=[
     ["weight","Peso","kg",1],
@@ -7363,7 +7385,7 @@ function renderGoals(){
   let extra="";const d=goalDerive(g);
   if(d.conflict){const c=d.conflict[0],[a,b]=d.basis,dec=GOAL_FIELDS.find(f=>f[0]===c.k)[3],u=c.k==="bf"?"%":" kg";
     extra='<div class="note warn" style="margin-top:10px">As metas não fecham entre si: com '+GOAL_LBL[a]+' e '+GOAL_LBL[b]+', '+GOAL_LBL[c.k]+' seria '+fmtN(c.calc,dec)+u+' (a meta diz '+fmtN(c.given,dec)+u+'). Edite deixando só duas; as outras são calculadas.</div>';}
-  else if(!d.invalid){const im=goalImplication(lastC?{weight:lastC.weight,bf:lastC.bf}:(lastW?{weight:lastW.weight,bf:null}:null),d.vals,g.deadline);
+  else if(!d.invalid){const im=goalImplication(metaPartida(db.biometrics,d.vals),d.vals,g.deadline);
     if(im){const parts=[];const sg=v=>(v>0?"+":"")+fmtN(v,1);
       if(im.dFat!=null)parts.push("gordura "+sg(im.dFat)+" kg","magra "+sg(im.dLean)+" kg");else parts.push("peso "+sg(im.dW)+" kg");
       let txt="A meta implica, a partir da última medição: "+parts.join(" · ")+".";
@@ -7965,15 +7987,15 @@ function renderIronChart(){
   // trecho entre duas coletas com bolsa no meio (bolsa no dia da coleta conta depois dela, como em hctTrend)
   const crosses=(i0,i1)=>{const a=dates[i0].slice(0,10),b=dates[i1].slice(0,10);return dons.some(x=>x>=a&&x<b);};
   const ds=[];const ref=ls.length?labRef(ls[ls.length-1],k):null;
-  if(ref){if(ref[1]!=null)ds.push({label:"_teto",data:dates.map(()=>ref[1]),borderColor:"rgba(248,113,113,.5)",borderDash:[5,5],borderWidth:1.2,pointRadius:0,fill:false});
-    if(ref[0]!=null)ds.push({label:"_piso",data:dates.map(()=>ref[0]),borderColor:"rgba(156,163,175,.45)",borderDash:[5,5],borderWidth:1.2,pointRadius:0,fill:false});}
+  if(ref){if(ref[1]!=null)ds.push({interna:true,label:"_teto",data:dates.map(()=>ref[1]),borderColor:"rgba(248,113,113,.5)",borderDash:[5,5],borderWidth:1.2,pointRadius:0,fill:false});
+    if(ref[0]!=null)ds.push({interna:true,label:"_piso",data:dates.map(()=>ref[0]),borderColor:"rgba(156,163,175,.45)",borderDash:[5,5],borderWidth:1.2,pointRadius:0,fill:false});}
   ds.push({type:"line",label:nm+(u?" ("+u+")":""),data:vals,lab:true,q:qs,borderColor:col,backgroundColor:col,borderWidth:2,tension:.25,spanGaps:true,
     pointRadius:qs.map(q=>q?8:4),pointStyle:qs.map(q=>q?"triangle":"circle"),pointRotation:qs.map(q=>q==="<"?180:0),
     segment:{borderDash:c=>crosses(c.p0DataIndex,c.p1DataIndex)?[3,4]:undefined,borderColor:c=>crosses(c.p0DataIndex,c.p1DataIndex)?hubCor("exame",.45):undefined}});
   if(tri.length)ds.push({type:"line",label:"triagem (outro método)",data:eixo.map(e=>e.r[1]?+e.r[1][k]:null),lab:true,showLine:false,pointRadius:5,pointBorderWidth:1.6,
     borderColor:col,backgroundColor:"rgba(0,0,0,0)",pointBackgroundColor:"rgba(0,0,0,0)",pointBorderColor:col});
   mkChart("chIron",{panDates:dates,type:"line",data:{labels:dates.map(d=>fmtD(d)),datasets:ds},
-    options:{...baseOpts,plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7,filter:it=>!it.text.startsWith("_")}}},
+    options:{...baseOpts,plugins:{legend:{labels:{color:PAL.muted,font:{family:"IBM Plex Sans",size:11},boxWidth:12,padding:7,filter:(it,data)=>!data.datasets[it.datasetIndex].interna}}},
       scales:{x:baseOpts.scales.x,y:{...baseOpts.scales.y,beginAtZero:false,grace:"8%",title:axisTitle(u||nm)}}}});
 }
 $$("#ironMk button").forEach(b=>b.onclick=()=>{ironMk=b.dataset.k;renderIronChart();});
@@ -8103,7 +8125,7 @@ async function fotoSync(){
     if(mudou)save();
     if(baix||apag){await loadPhotos();if($("#fotoSlots"))renderFotos();if(baix)refreshBioViews();}
     else if(mudou)renderFotoLixeira();
-    _fotoBusy=false;renderFotoNuvem();
+    _fotoBusy=false;renderFotoNuvem();folhaAntesLimpa();
     if(_fotoAgain){_fotoAgain=false;setTimeout(fotoSync,500);}
   }
 }
@@ -8888,7 +8910,7 @@ function exportCalc(){
       const comp=b=>{const lean=b.weight*(1-b.bf/100);return {data:dkey(b.date),peso:b.weight,gc_pct:b.bf,massa_magra:r2(lean),gordura:r2(b.weight-lean),
         mme:b.smm??null,visceral:b.visceral??null,ffmi:r2(lean/(hM*hM)),proteina:b.prot??null,cintura_quadril:b.whr??null,ecw_tbw:b.ecw??null,metodo:b.method||null};};
       const g=db.settings.goals||{},gd=goalDerive(g);
-      const im=!gd.invalid&&!gd.conflict?goalImplication(lst?{weight:lst.weight,bf:lst.bf}:(lw?{weight:lw.weight,bf:null}:null),gd.vals,g.deadline):null;
+      const im=!gd.invalid&&!gd.conflict?goalImplication(metaPartida(db.biometrics,gd.vals),gd.vals,g.deadline):null;
       const ca=s.length>=2?compAssess(fst,lst):null;
       return {altura_cm:db.settings.heightCm,peso:lw?{data:dkey(lw.date),valor:lw.weight}:null,
         ritmo_kg_semana:wr?{valor:r2(wr.rate),conta:wr.mode==="28d"?"regressão dos últimos 28 dias":"entre as duas últimas medições",pontos:wr.n}:null,
